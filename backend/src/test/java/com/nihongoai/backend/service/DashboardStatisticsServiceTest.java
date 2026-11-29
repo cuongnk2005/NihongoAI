@@ -2,11 +2,11 @@ package com.nihongoai.backend.service;
 
 import com.nihongoai.backend.dto.DashboardSummaryDto;
 import com.nihongoai.backend.dto.StatisticsDetailDto;
-import com.nihongoai.backend.entity.ReviewLogEntity;
 import com.nihongoai.backend.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -22,8 +22,9 @@ class DashboardStatisticsServiceTest {
     private GrammarReviewLogRepository grammarReviewLogRepository;
     private VocabularyRepository vocabularyRepository;
     private GrammarRepository grammarRepository;
+    private StatisticsRepository statisticsRepository;
 
-    private DashboardStatisticsService statisticsService;
+    private DashboardStatisticsService dashboardStatisticsService;
 
     @BeforeEach
     void setUp() {
@@ -33,64 +34,62 @@ class DashboardStatisticsServiceTest {
         grammarReviewLogRepository = mock(GrammarReviewLogRepository.class);
         vocabularyRepository = mock(VocabularyRepository.class);
         grammarRepository = mock(GrammarRepository.class);
+        statisticsRepository = mock(StatisticsRepository.class);
 
-        statisticsService = new DashboardStatisticsService(
+        StatisticsService statisticsService = new StatisticsService(statisticsRepository);
+        dashboardStatisticsService = new DashboardStatisticsService(
                 reviewStateRepository,
                 reviewLogRepository,
                 grammarReviewStateRepository,
                 grammarReviewLogRepository,
                 vocabularyRepository,
-                grammarRepository
+                grammarRepository,
+                statisticsRepository,
+                statisticsService
         );
     }
 
     @Test
-    void testGetDashboardSummary() {
+    void testGetDashboardSummaryIncludesStudyActivities() {
         when(reviewStateRepository.countDueCards(any())).thenReturn(5L);
         when(grammarReviewStateRepository.countDueGrammars(any())).thenReturn(2L);
         when(vocabularyRepository.count()).thenReturn(45L);
         when(grammarRepository.count()).thenReturn(15L);
         when(reviewLogRepository.count()).thenReturn(100L);
         when(grammarReviewLogRepository.count()).thenReturn(20L);
+        when(statisticsRepository.countStudyActivities()).thenReturn(15L);
         when(reviewStateRepository.countNewCards()).thenReturn(10L);
         when(reviewStateRepository.countLearningCards()).thenReturn(8L);
 
-        DashboardSummaryDto summary = statisticsService.getDashboardSummary();
+        DashboardSummaryDto summary = dashboardStatisticsService.getDashboardSummary();
 
         assertNotNull(summary);
         assertEquals(7L, summary.dueCardsCount());
         assertEquals(45L, summary.vocabularyCount());
         assertEquals(15L, summary.grammarCount());
-        assertEquals(120L, summary.totalReviewsCompleted());
+        assertEquals(135L, summary.totalReviewsCompleted());
         assertEquals(10L, summary.newCardsCount());
         assertEquals(8L, summary.learningCardsCount());
     }
 
     @Test
-    void testGetStatisticsDetailCalculatesMetrics() {
-        ReviewLogEntity log1 = new ReviewLogEntity();
-        log1.setRating("GOOD");
-        log1.setReviewTime(java.time.LocalDate.now().atStartOfDay().plusSeconds(1));
+    void testGetStatisticsDetailDelegatesToUnifiedStatisticsService() {
+        LocalDateTime today = LocalDate.now().atStartOfDay().plusHours(9);
+        LocalDateTime yesterday = today.minusDays(1);
 
-        ReviewLogEntity log2 = new ReviewLogEntity();
-        log2.setRating("EASY");
-        log2.setReviewTime(java.time.LocalDate.now().atStartOfDay().plusSeconds(2));
+        when(statisticsRepository.entries()).thenReturn(List.of(
+                new StatisticsRepository.Entry(today, "GOOD", 4000L),
+                new StatisticsRepository.Entry(today.plusMinutes(1), "EASY", 6000L),
+                new StatisticsRepository.Entry(yesterday, "AGAIN", 5000L)
+        ));
 
-        ReviewLogEntity log3 = new ReviewLogEntity();
-        log3.setRating("AGAIN");
-        log3.setReviewTime(LocalDateTime.now().minusDays(1));
-
-        when(reviewLogRepository.findAll()).thenReturn(List.of(log1, log2, log3));
-        when(reviewLogRepository.findAllSince(any())).thenReturn(List.of(log1, log2, log3));
-        when(grammarReviewLogRepository.findAll()).thenReturn(List.of());
-        when(grammarReviewLogRepository.findAllSince(any())).thenReturn(List.of());
-
-        StatisticsDetailDto detail = statisticsService.getStatisticsDetail();
+        StatisticsDetailDto detail = dashboardStatisticsService.getStatisticsDetail();
 
         assertNotNull(detail);
         assertEquals(2L, detail.todayReviews());
         assertEquals(66.7, detail.retentionRate());
         assertEquals(2, detail.streakDays());
+        assertEquals(5.0, detail.averageSpeedSeconds());
         assertEquals(28, detail.heatmap().size());
 
         assertEquals(1L, detail.distribution().againCount());
