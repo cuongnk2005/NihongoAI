@@ -26,4 +26,8 @@ public class StatisticsRepository {
             id, cardKey, rating, durationMs, LocalDateTime.now().toString());
     }
     public void delete(String id) { jdbc.update("DELETE FROM study_activity WHERE id = ?", id); }
+    public long countStudyActivities() {
+        Long count = jdbc.queryForObject("SELECT COUNT(*) FROM study_activity", Long.class);
+        return count == null ? 0L : count;
+    }
 }

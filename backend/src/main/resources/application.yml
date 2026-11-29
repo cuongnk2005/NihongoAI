@@ -3,6 +3,7 @@ spring:
     url: jdbc:sqlite:nihongoai.db?foreign_keys=on
     driver-class-name: org.sqlite.JDBC
   jpa:
+    open-in-view: false
     database-platform: org.hibernate.community.dialect.SQLiteDialect
     hibernate:
       ddl-auto: none

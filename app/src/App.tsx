@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { useCultivationTimer } from './features/cultivation/Cultivation';
-import { CultivationPage } from './features/cultivation/CultivationPage';
 import { MainLayout } from './layouts/MainLayout';
+
+const CultivationPage = lazy(() => import('./features/cultivation/CultivationPage'));
 import { TabType } from './layouts/AnkiHeader';
 import { DecksPage } from './features/decks/pages/DecksPage';
 import { GrammarPage } from './features/grammar/pages/GrammarPage';
@@ -61,7 +62,11 @@ export function App() {
       case 'statistics':
         return <StatisticsPage />;
       case 'cultivation':
-        return <CultivationPage />;
+        return (
+          <Suspense fallback={<div style={{ padding: '48px', textAlign: 'center', color: 'var(--ink-secondary)' }}>Đang tải cảnh giới Tu Tiên 3D...</div>}>
+            <CultivationPage />
+          </Suspense>
+        );
       case 'sync':
         return <SettingsPage />;
       default:
