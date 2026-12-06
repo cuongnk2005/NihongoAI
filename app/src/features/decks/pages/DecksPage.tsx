@@ -1,12 +1,13 @@
 import React, { useState, useRef } from 'react';
 import { 
   Settings, Trash2, Edit3, Plus, AlertTriangle, X, ChevronRight, ChevronDown, 
-  GripVertical, Folder, ArrowUpRight, Play, BookOpen, RefreshCw, Upload, Copy
+  GripVertical, Folder, ArrowUpRight, Play, BookOpen, RefreshCw, Upload, Download, Copy
 } from 'lucide-react';
 import { Flashcard, CardType } from '../../../types';
 import { CsvImportModal, DeckOption, CsvImportResult, buildAiCsvPrompt } from '../components/CsvImportModal';
 import { useSavedDecks } from '../useSavedDecks';
 import { api } from '../../../services/apiConfig';
+import { downloadDeckDelimitedFile } from '../../../utils/csvParser';
 
 export interface DeckNode {
   id: string;
@@ -1038,6 +1039,40 @@ export const DecksPage: React.FC<DecksPageProps> = ({ onStudyDeck }) => {
           </button>
           <button
             className="btn-tactile"
+            onClick={() => {
+              const target = selectedDeck || decks[0];
+              if (!target) return;
+              const allCards = collectAllCards(target);
+              if (allCards.length === 0) {
+                setImportSuccessMsg(`Bộ thẻ "${target.name}" chưa có thẻ nào để xuất.`);
+                return;
+              }
+              downloadDeckDelimitedFile(target.name, allCards, 'csv');
+              setImportSuccessMsg(`Đã xuất ${allCards.length} thẻ từ "${target.name}" ra file CSV (UTF-8).`);
+            }}
+            title="Xuất toàn bộ thẻ của bộ đang chọn ra file CSV chuẩn UTF-8 (Excel / Anki)"
+          >
+            <Download size={15} color="var(--accent-pine)" /> Xuất CSV
+          </button>
+          <button
+            className="btn-tactile"
+            onClick={() => {
+              const target = selectedDeck || decks[0];
+              if (!target) return;
+              const allCards = collectAllCards(target);
+              if (allCards.length === 0) {
+                setImportSuccessMsg(`Bộ thẻ "${target.name}" chưa có thẻ nào để xuất.`);
+                return;
+              }
+              downloadDeckDelimitedFile(target.name, allCards, 'tsv');
+              setImportSuccessMsg(`Đã xuất ${allCards.length} thẻ từ "${target.name}" ra file TSV chuẩn Anki.`);
+            }}
+            title="Xuất toàn bộ thẻ của bộ đang chọn ra file TSV có header #separator:tab cho Anki"
+          >
+            <Download size={15} color="var(--accent-cobalt)" /> Xuất TSV
+          </button>
+          <button
+            className="btn-tactile"
             onClick={handleSyncSelectedDeckToBackend}
             disabled={isSyncingBackend}
             title="Đồng bộ toàn bộ thẻ của bộ này vào SQLite backend (dùng cho PvP và AI Luyện dịch)"
@@ -1207,6 +1242,42 @@ export const DecksPage: React.FC<DecksPageProps> = ({ onStudyDeck }) => {
               >
                 <Upload size={16} color="var(--accent-pine)" />
                 <span style={{ fontWeight: 700, color: 'var(--accent-pine)' }}>📥 Nhập thẻ nhanh từ file CSV (Anki Import)</span>
+              </button>
+
+              <button
+                className="btn-tactile"
+                style={{ width: '100%', justifyContent: 'flex-start' }}
+                onClick={() => {
+                  const allCards = collectAllCards(menuDeck);
+                  if (allCards.length === 0) {
+                    setImportSuccessMsg(`Bộ thẻ "${menuDeck.name}" chưa có thẻ nào để xuất.`);
+                  } else {
+                    downloadDeckDelimitedFile(menuDeck.name, allCards, 'csv');
+                    setImportSuccessMsg(`Đã xuất ${allCards.length} thẻ từ "${menuDeck.name}" ra file CSV (UTF-8).`);
+                  }
+                  setMenuDeck(null);
+                }}
+              >
+                <Download size={16} color="var(--accent-pine)" />
+                <span>📤 Xuất bộ thẻ ra CSV (Excel UTF-8)</span>
+              </button>
+
+              <button
+                className="btn-tactile"
+                style={{ width: '100%', justifyContent: 'flex-start' }}
+                onClick={() => {
+                  const allCards = collectAllCards(menuDeck);
+                  if (allCards.length === 0) {
+                    setImportSuccessMsg(`Bộ thẻ "${menuDeck.name}" chưa có thẻ nào để xuất.`);
+                  } else {
+                    downloadDeckDelimitedFile(menuDeck.name, allCards, 'tsv');
+                    setImportSuccessMsg(`Đã xuất ${allCards.length} thẻ từ "${menuDeck.name}" ra file TSV chuẩn Anki.`);
+                  }
+                  setMenuDeck(null);
+                }}
+              >
+                <Download size={16} color="var(--accent-cobalt)" />
+                <span>📤 Xuất bộ thẻ ra TSV (Anki Import)</span>
               </button>
 
               <button

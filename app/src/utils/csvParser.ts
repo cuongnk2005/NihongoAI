@@ -167,3 +167,108 @@ export function parseAnkiCsv(rawText: string, delimiterOption: CsvDelimiter = 'a
   };
 }
 
+/**
+ * Sanitizes imported Anki HTML fields safely without corrupting Japanese or Vietnamese text.
+ * Converts line-break tags to newlines and strips dangerous tags/scripts.
+ */
+export function sanitizeAnkiField(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?(div|p|span|b|strong|i|em|u|font|ruby|rt|rp)[^>]*>/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .trim();
+}
+
+export function escapeDelimitedField(value: string, delimiter: ',' | '\t' | ';'): string {
+  if (!value) return '';
+  const needsQuotes =
+    value.includes(delimiter) ||
+    value.includes('"') ||
+    value.includes('\n') ||
+    value.includes('\r');
+  if (!needsQuotes) return value;
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+export interface ExportableCard {
+  word: string;
+  reading?: string;
+  meaningVi?: string;
+  sinoVietnamese?: string;
+  exampleSentenceJa?: string;
+  exampleSentenceVi?: string;
+  jlptLevel?: string;
+  frontContent?: string;
+  backContent?: string;
+}
+
+export interface DelimitedExportOptions {
+  format: 'csv' | 'tsv';
+  includeBom?: boolean;
+  includeAnkiHeaders?: boolean;
+}
+
+/**
+ * Serializes flashcards into RFC-4180 CSV or Anki-compatible TSV (round-trip safe).
+ */
+export function exportCardsToDelimited(
+  cards: ExportableCard[],
+  options: DelimitedExportOptions
+): string {
+  const delimiter: ',' | '\t' = options.format === 'tsv' ? '\t' : ',';
+  const lines: string[] = [];
+
+  if (options.includeAnkiHeaders) {
+    lines.push(`#separator:${options.format === 'tsv' ? 'tab' : 'comma'}`);
+    lines.push('#html:false');
+  }
+
+  const header = ['Kanji', 'Hiragana', 'Ý nghĩa', 'Nghĩa Hán Việt', 'Ví dụ', 'Dịch ví dụ', 'JLPT'];
+  lines.push(header.map((h) => escapeDelimitedField(h, delimiter)).join(delimiter));
+
+  for (const card of cards) {
+    const row = [
+      card.word || card.frontContent || '',
+      card.reading || '',
+      card.meaningVi || card.backContent || '',
+      card.sinoVietnamese || '',
+      card.exampleSentenceJa || '',
+      card.exampleSentenceVi || '',
+      card.jlptLevel || ''
+    ];
+    lines.push(row.map((cell) => escapeDelimitedField(cell, delimiter)).join(delimiter));
+  }
+
+  const body = lines.join('\r\n');
+  return options.includeBom ? `\uFEFF${body}` : body;
+}
+
+export function downloadDeckDelimitedFile(
+  deckName: string,
+  cards: ExportableCard[],
+  format: 'csv' | 'tsv'
+): void {
+  const content = exportCardsToDelimited(cards, {
+    format,
+    includeBom: format === 'csv',
+    includeAnkiHeaders: format === 'tsv'
+  });
+  const mime =
+    format === 'tsv'
+      ? 'text/tab-separated-values;charset=utf-8;'
+      : 'text/csv;charset=utf-8;';
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const safeName = (deckName || 'nihongoai-deck').replace(/[<>:"/\\|?*]+/g, '_').trim();
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${safeName}.${format}`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
