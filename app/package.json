@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "test": "vitest run src",
     "test:quiz-import": "node --test scripts/tests/quizImport.test.mjs",
     "test:room-invite": "node --test scripts/tests/roomInvite.test.mjs",
     "preview": "vite preview",
@@ -26,6 +27,7 @@
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.6.0",
     "typescript": "~5.8.3",
-    "vite": "^7.0.4"
+    "vite": "^7.0.4",
+    "vitest": "^5.1.2"
   }
 }
