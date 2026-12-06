@@ -10,7 +10,9 @@
     "test:quiz-import": "node --test scripts/tests/quizImport.test.mjs",
     "test:room-invite": "node --test scripts/tests/roomInvite.test.mjs",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "prepare:backend": "node scripts/prepare-desktop-backend.mjs",
+    "build:desktop": "npm run prepare:backend && npm run tauri build"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

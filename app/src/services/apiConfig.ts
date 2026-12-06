@@ -1,7 +1,12 @@
 import { Vocabulary, Grammar, PracticeQuestion, EvaluationResult, DashboardSummary, StatisticsDetail } from '../types';
 import { getNextLocalQuestion, evaluateLocally } from '../features/practice/localPracticeEngine';
 
-export const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8088/api';
+export let BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8088/api';
+export function setBackendBaseUrl(url: string) {
+  if (url && url.trim()) {
+    BASE_URL = url.trim().replace(/\/+$/, '');
+  }
+}
 export { evaluateLocally };
 
 export const api = {

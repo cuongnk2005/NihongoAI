@@ -12,6 +12,7 @@ app/dist/
 
 # Tauri build outputs
 app/src-tauri/target/
+app/src-tauri/resources/*.jar
 
 # System / IDE files
 .DS_Store
