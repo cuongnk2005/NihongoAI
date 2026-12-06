@@ -1,8 +1,11 @@
 package com.nihongoai.backend.controller;
 
+import com.nihongoai.backend.dto.CardReviewStateDto;
+import com.nihongoai.backend.dto.ReviewAnswerRequestDto;
+import com.nihongoai.backend.dto.ReviewAnswerResponseDto;
 import com.nihongoai.backend.entity.CardEntity;
 import com.nihongoai.backend.service.ReviewService;
-import com.nihongoai.backend.srs.FSRSResult;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,12 +27,14 @@ public class ReviewController {
         return ResponseEntity.ok(reviewService.getDueCards());
     }
 
+    @GetMapping("/states")
+    public ResponseEntity<List<CardReviewStateDto>> getDeckReviewStates(@RequestParam String deckName) {
+        return ResponseEntity.ok(reviewService.getDeckReviewStates(deckName));
+    }
+
     @PostMapping("/answer")
-    public ResponseEntity<FSRSResult> answerReview(@RequestBody Map<String, Object> body) {
-        Long cardId = Long.valueOf(body.get("cardId").toString());
-        String rating = body.getOrDefault("rating", "GOOD").toString();
-        FSRSResult result = reviewService.processAnswer(cardId, rating);
-        return ResponseEntity.ok(result);
+    public ResponseEntity<ReviewAnswerResponseDto> answerReview(@Valid @RequestBody ReviewAnswerRequestDto request) {
+        return ResponseEntity.ok(reviewService.processAnswer(request));
     }
 
     @PostMapping("/undo")

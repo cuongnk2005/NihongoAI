@@ -3,10 +3,15 @@ import { Flashcard } from '../../../types';
 import { RotateCcw, CheckCircle, ArrowLeft, Volume2, Check, X as XIcon, Eye, EyeOff } from 'lucide-react';
 import { getButtonIntervals, applyAnkiRating, resolveCardState, RatingType } from '../../../utils/ankiScheduler';
 
-import { recordReview, undoReview } from '../../statistics/api';
+import {
+  getDeckReviewStates,
+  normalizeCardState,
+  submitFlashcardReview,
+  undoFlashcardReview
+} from '../api';
 
 interface QueueSnapshot {
-  activityId: string;
+  backendCardId: number;
   cards: Flashcard[];
   currentIndex: number;
 }
@@ -145,22 +150,62 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({ deckTitle, customCards, 
   const [typedAnswer, setTypedAnswer] = useState<string>('');
   const savingReview = useRef(false);
   const startedAt = useRef(performance.now());
-  const pendingActivityId = useRef<string | null>(null);
   const [saveError, setSaveError] = useState('');
-  useEffect(() => { startedAt.current = performance.now(); pendingActivityId.current = null; }, [currentIndex, completed, customCards]);
+  useEffect(() => { startedAt.current = performance.now(); }, [currentIndex, completed, customCards]);
   const typingInputRef = useRef<HTMLInputElement>(null);
 
+  const activeDeckName = deckTitle || 'Default Deck';
+
   useEffect(() => {
-    if (customCards && customCards.length > 0) {
-      // Place New & Learning cards first so new vocabulary is learned right away, or preserve order
-      setCards(customCards);
-      setCurrentIndex(0);
-      setShowAnswer(false);
-      setCompleted(false);
-      setHistory([]);
-      setTypedAnswer('');
-    }
-  }, [customCards]);
+    const baseCards = customCards && customCards.length > 0 ? customCards : defaultCards;
+    setCards(baseCards);
+    setCurrentIndex(0);
+    setShowAnswer(false);
+    setCompleted(false);
+    setHistory([]);
+    setTypedAnswer('');
+
+    let cancelled = false;
+    void getDeckReviewStates(activeDeckName)
+      .then((states) => {
+        if (cancelled || states.length === 0) return;
+        const byWord = new Map(states.map((s) => [s.frontContent.trim(), s]));
+        setCards((prev) =>
+          prev.map((card) => {
+            const key = (card.word || card.frontContent || '').trim();
+            const persisted = byWord.get(key);
+            if (!persisted) return card;
+            const intervalDays =
+              persisted.lastReview && persisted.due
+                ? Math.max(
+                    0,
+                    Math.round(
+                      (new Date(persisted.due).getTime() - new Date(persisted.lastReview).getTime()) /
+                        86_400_000
+                    )
+                  )
+                : card.intervalDays;
+            return {
+              ...card,
+              backendCardId: persisted.cardId,
+              stability: persisted.stability,
+              difficulty: persisted.difficulty,
+              reps: persisted.reps,
+              lapses: persisted.lapses,
+              cardState: normalizeCardState(persisted.state),
+              intervalDays
+            };
+          })
+        );
+      })
+      .catch(() => {
+        /* Keep local card state when backend is unavailable. */
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [customCards, activeDeckName]);
 
   const currentCard = cards[currentIndex] || cards[0];
   const currentCardState = resolveCardState(currentCard);
@@ -216,32 +261,49 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({ deckTitle, customCards, 
   const handleRating = async (rating: RatingType) => {
     if (savingReview.current || !showAnswer || completed) return;
     savingReview.current = true;
-    const activityId = pendingActivityId.current ?? crypto.randomUUID();
-    pendingActivityId.current = activityId;
+    let backendRes;
     try {
-      await recordReview(activityId, `${deckTitle || 'deck'}:${currentCard.id}`.slice(0, 300), rating, performance.now() - startedAt.current);
+      backendRes = await submitFlashcardReview({
+        cardId: currentCard.backendCardId,
+        deckName: activeDeckName,
+        word: (currentCard.word || currentCard.frontContent || String(currentCard.id)).slice(0, 300),
+        reading: currentCard.reading?.slice(0, 300),
+        meaningVi: currentCard.meaningVi?.slice(0, 500),
+        jlptLevel: currentCard.jlptLevel?.slice(0, 20),
+        rating: rating.toUpperCase() as 'AGAIN' | 'HARD' | 'GOOD' | 'EASY',
+        durationMs: performance.now() - startedAt.current
+      });
       setSaveError('');
     } catch {
-      setSaveError('Chưa lưu được lượt ôn. Kiểm tra kết nối backend rồi đánh giá lại.');
+      setSaveError('Chưa lưu được lượt ôn FSRS. Kiểm tra kết nối backend rồi đánh giá lại.');
       savingReview.current = false;
       return;
     }
     savingReview.current = false;
-    pendingActivityId.current = null;
     // Save snapshot for Undo
-    setHistory((prev) => [...prev, { cards: [...cards], currentIndex, activityId }]);
+    setHistory((prev) => [...prev, { cards: [...cards], currentIndex, backendCardId: backendRes.cardId }]);
     setShowAnswer(false);
     setTypedAnswer('');
 
     const outcome = applyAnkiRating(currentCard, rating);
+    const updatedCard: Flashcard = {
+      ...outcome.updatedCard,
+      backendCardId: backendRes.cardId,
+      stability: backendRes.stability,
+      difficulty: backendRes.difficulty,
+      reps: backendRes.reps,
+      lapses: backendRes.lapses,
+      cardState: normalizeCardState(backendRes.state),
+      intervalDays: backendRes.scheduledDays
+    };
     const nextCards = [...cards];
-    nextCards[currentIndex] = outcome.updatedCard;
+    nextCards[currentIndex] = updatedCard;
 
     if (!outcome.graduatedForToday) {
       // Minute-based learning step (1 phút, 6 phút, 10 phút):
       // Re-insert the updated card ahead in the current session queue so learner sees it again!
       const insertPos = Math.min(nextCards.length, currentIndex + 1 + outcome.requeueOffset);
-      nextCards.splice(insertPos, 0, { ...outcome.updatedCard });
+      nextCards.splice(insertPos, 0, { ...updatedCard });
     }
 
     setCards(nextCards);
@@ -256,7 +318,6 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({ deckTitle, customCards, 
   const handleRestart = () => {
     if (savingReview.current) return;
     startedAt.current = performance.now();
-    pendingActivityId.current = null;
     setSaveError('');
     setCards(customCards && customCards.length > 0 ? customCards : defaultCards);
     setCurrentIndex(0);
@@ -269,7 +330,7 @@ export const ReviewPage: React.FC<ReviewPageProps> = ({ deckTitle, customCards, 
   const handleUndo = async () => {
     if (history.length === 0 || savingReview.current) return;
     savingReview.current = true;
-    try { await undoReview(history[history.length - 1].activityId); setSaveError(''); }
+    try { await undoFlashcardReview(history[history.length - 1].backendCardId); setSaveError(''); }
     catch { setSaveError('Chưa hoàn tác được lượt ôn. Vui lòng thử lại.'); savingReview.current = false; return; }
     savingReview.current = false;
     startedAt.current = performance.now();
