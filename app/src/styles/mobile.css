@@ -60,14 +60,6 @@
   .quiz-in-game .pvp-options button .quiz-option-text { font-size: 14px; }
   .quiz-in-game .pvp-options button[lang=ja] .quiz-option-text { font-size: 17px; }
   .quiz-in-game .pvp-feedback { font-size: 10px; line-height: 1.45; }
-  .quiz-in-game .quiz-answer-progress { font-size: 10px; gap: 6px; }
-  .quiz-in-game .quiz-answer-progress progress { max-width: 100px; }
-  .quiz-in-game .quiz-answer-activity { min-height: 57px; }
-  .quiz-in-game .quiz-answer-track { gap: 8px; padding-top: 8px; margin-top: -8px; }
-  .quiz-in-game .quiz-answer-chip { flex-basis: 58px; max-width: 64px; }
-  .quiz-in-game .quiz-avatar-orbit { width: 36px; height: 36px; }
-  .quiz-in-game .quiz-chip-avatar { font-size: 23px; }
-  .quiz-in-game .quiz-chip-name { font-size: 10px; max-width: 62px; }
   .quiz-in-game .quiz-host-controls { padding: 2px 0; }
   .quiz-in-game .quiz-host-controls .btn-tactile { font-size: 11px; min-height: 38px; }
   .quiz-in-game .quiz-racer { flex-basis: 94px; }

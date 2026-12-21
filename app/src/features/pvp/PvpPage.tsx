@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Swords, Trophy, Users, Zap, Copy, ArrowRight, Volume2, VolumeX } from 'lucide-react';
+import { Lightbulb, LockKeyhole, CheckCircle2, Eye, Gamepad2, Ticket, Swords, Trophy, Users, Zap, Copy, ArrowRight, Volume2, VolumeX } from 'lucide-react';
 import { BASE_URL, request, Room, Session } from './api';
 import './pvp.css';
+import './arena.css';
 import { AVATARS, avatarIcon, Leaderboard, rankedPlayers } from './Leaderboard';
 import { AnswerActivity } from './AnswerActivity';
 import { useAnswerSound } from './useAnswerSound';
@@ -48,6 +49,10 @@ export function PvpPage() {
   const selectedExam = library.exams.find(exam => exam.id === examId) ?? library.exams[0];
   const examSections = [...new Set(selectedExam?.questions.map(q => q.section).filter(Boolean) || [])];
   const examQuestions = selectedExam?.questions.filter(q => !examSection || q.section === examSection) || [];
+  const [explain, setExplain] = useState(false);
+  const showExplanations = sourceKind === 'EXAM' && mode === 'QUIZ' && explain;
+  const pool = shuffleExam || !examCount ? examQuestions : examQuestions.slice(0, examCount);
+  const missingExplanation = showExplanations && pool.find(q => !q.explanation?.trim());
   const [room, setRoom] = useState<Room | null>(null);
   const { soundEnabled, toggleSound } = useAnswerSound(room);
   const [busy, setBusy] = useState(false);
@@ -102,7 +107,7 @@ export function PvpPage() {
       if (!join && sourceKind === 'DECK' && (!decksLoaded || !selectedSource)) throw new Error('Hãy tạo hoặc import một bộ thẻ trước khi tạo phòng.');
       if (!join && sourceKind === 'EXAM' && (!library.loaded || !selectedExam || !examQuestions.length)) throw new Error('Hãy nhập và chọn bộ đề có câu hỏi hợp lệ.');
       const source = !join && sourceKind === 'DECK' && selectedSource ? { name: selectedSource.label, cards: selectedSource.cards } : undefined;
-      const exam = !join && sourceKind === 'EXAM' && selectedExam ? { name: `${selectedExam.name}${examSection ? ` / ${examSection}` : ''}`.slice(0, 200), questions: examQuestions, shuffle: shuffleExam } : undefined;
+      const exam = !join && sourceKind === 'EXAM' && selectedExam ? { name: `${selectedExam.name}${examSection ? ` / ${examSection}` : ''}`.slice(0, 200), questions: pool.map(q => showExplanations ? q : { ...q, explanation: undefined }), shuffle: shuffleExam, showExplanations } : undefined;
       const result = await request<Session>(base, join ? `/${encodeURIComponent(code.trim().toUpperCase())}/join` : '', undefined,
         { name, count: sourceKind === 'EXAM' ? examCount || examQuestions.length : count, mode, avatar, seconds: duration, source, exam });
       const saved = { base, token: result.token, code: result.room.code };
@@ -121,7 +126,7 @@ export function PvpPage() {
   }
   const leave = () => { sessionStorage.removeItem('pvp-session'); setSession(null); setRoom(null); setError(''); dismissInvite(); };
   const seconds = room ? Math.max(0, (room.deadline - now - offset.current) / 1000) : 15;
-  const revealed = room?.phase === 'REVEAL' || room?.phase === 'RANKING' || room?.phase === 'FINISHED';
+  const revealed = room?.phase === 'REVEAL' || room?.phase === 'EXPLANATION' || room?.phase === 'RANKING' || room?.phase === 'FINISHED';
   const me = room?.players[room.you];
   const finished = room?.phase === 'FINISHED';
   const questionInstruction = room?.question?.type === 'IMPORTED'
@@ -151,6 +156,8 @@ export function PvpPage() {
   const roundKey = room ? `${room.code}:${room.round}` : '';
   const currentSelection = selection?.key === roundKey ? selection : null;
   const selectedChoice = me?.choice ?? currentSelection?.choice;
+  const isCorrect = me?.choice != null && me.choice === room?.question?.correct;
+  const StatusIcon = revealed ? (isCorrect ? CheckCircle2 : Eye) : me?.answered ? LockKeyhole : Zap;
   const speedPoints = room ? Math.min(1000, 500 + Math.floor(500 * seconds / room.seconds)) : 1000;
   const lockedPoints = room && me?.elapsedMs != null
     ? 500 + Math.floor(500 * Math.max(0, room.seconds * 1000 - me.elapsedMs) / (room.seconds * 1000))
@@ -173,15 +180,41 @@ export function PvpPage() {
   }
   const invalidSource = sourceKind === 'DECK'
     ? !decksLoaded || !selectedSource || selectedSource.cards.length < 5 || selectedSource.cards.length > 5000
-    : !library.loaded || !selectedExam || !examQuestions.length;
+    : !library.loaded || !selectedExam || !examQuestions.length || !!missingExplanation;
   return <div ref={playArea} className={`pvp-page ${session ? 'quiz-in-game' : ''}`}>
-    <div className="pvp-heading"><div><span className="pvp-eyebrow">NIHONGO ARENA · LIVE QUIZ</span><h1><Swords /> Đấu trường từ vựng</h1><p>Mời bạn bè, chọn linh vật và cùng đua lên đầu bảng.</p></div>{me ? <div className="quiz-my-score" aria-label="Tổng điểm của bạn"><span>{avatarIcon(me.avatar)}</span><div><small>Tổng điểm của bạn</small><strong>{me.score.toLocaleString()} <span>điểm</span></strong></div></div> : <span className="pvp-tag"><Zap size={16} /> Tối đa 1.000 điểm / câu</span>}</div>
+    <header className="pvp-heading">
+      <div>
+        <span className="pvp-eyebrow"><Zap size={15} fill="currentColor" /> NIHONGO ARENA</span>
+        <h1>Đấu trường từ vựng</h1>
+        <p>Đua tốc độ cùng bạn bè, giành tới 1.000 điểm mỗi câu!</p>
+      </div>
+      {me ? <div className="quiz-my-score" aria-label="Tổng điểm của bạn"><span>{avatarIcon(me.avatar)}</span><div><small>Tổng điểm của bạn</small><strong>{me.score.toLocaleString()} <span>điểm</span></strong></div></div> :
+        <div className="arena-art" aria-hidden="true"><i>あ</i><Trophy size={104} strokeWidth={1.6} /><i>漢</i></div>}
+    </header>
     {error && <div className="pvp-error" role="alert">{error}</div>}
     {!session ? <>
-      {invited ? <section className="pvp-card invite-welcome"><span className="pvp-eyebrow">BẠN ĐƯỢC MỜI THAM GIA</span><h2>Phòng {invited.code}</h2><p>Nhập tên và chọn icon bên dưới để vào phòng.</p><label>Tên hiển thị<input autoFocus maxLength={24} placeholder="Bạn tên là gì?" value={name} onChange={e => setName(e.target.value)} /></label></section> : <div className="pvp-connection"><label>Tên hiển thị<input maxLength={24} placeholder="Bạn tên là gì?" value={name} onChange={e => setName(e.target.value)} /></label><label>Địa chỉ API<input type="url" value={base} onChange={e => setBase(e.target.value)} /></label><small>Mọi người dùng cùng địa chỉ backend. Có thể thử bằng nhiều tab trình duyệt.</small></div>}
-      <fieldset className="quiz-avatar-picker"><legend>Chọn icon đại diện</legend>{AVATARS.map(([id, icon, label]) => <button type="button" key={id} aria-label={label} aria-pressed={avatar === id} className={avatar === id ? 'selected' : ''} onClick={() => setAvatar(id)}>{icon}</button>)}</fieldset>
-      {invited ? <div className="invite-join-actions"><button className="btn-tactile primary" disabled={busy || !name.trim()} onClick={() => void enter(true)}>{avatarIcon(avatar)} {busy ? 'Đang vào phòng…' : 'Vào phòng'} <ArrowRight size={16} /></button><button className="btn-tactile" disabled={busy} onClick={dismissInvite}>Về màn tạo phòng</button></div> : <div className="pvp-columns">
-        <section className="pvp-card"><Users /><h2>Tạo phòng chơi</h2><div className="quiz-mode-picker"><button aria-pressed={mode === 'QUIZ'} className={mode === 'QUIZ' ? 'selected' : ''} onClick={() => setMode('QUIZ')}>Quiz nhiều người</button><button aria-pressed={mode === 'DUEL'} className={mode === 'DUEL' ? 'selected' : ''} onClick={() => setMode('DUEL')}>Đối kháng 1–1</button></div><p>{mode === 'QUIZ' ? 'Bạn vừa làm host vừa chơi, cùng tối đa 50 người tham gia khác. Tự chuyển câu; mở bảng xếp hạng khi bạn muốn.' : 'Hai người thi đấu, tự chuyển câu sau 3 giây công bố đáp án.'}</p>
+      <div className={invited ? 'arena-invite' : 'pvp-columns'}>
+        <section className="pvp-card arena-player">
+          <h2><Gamepad2 /> {invited ? 'Tham gia phòng ' + invited.code : 'Người chơi'}</h2>
+          <label>Tên hiển thị<input autoFocus={!!invited} maxLength={24} placeholder="Bạn tên là gì?" value={name} onChange={e => setName(e.target.value)} /></label>
+          <fieldset className="quiz-avatar-picker">
+            <legend>Chọn linh vật</legend>
+            {AVATARS.map(([id, icon, label]) => <button type="button" key={id} title={label} aria-label={label} aria-pressed={avatar === id} className={avatar === id ? 'selected' : ''} onClick={() => setAvatar(id)}>{icon}</button>)}
+          </fieldset>
+          {!invited && <>
+            <h2 className="arena-join"><Ticket /> Vào phòng</h2>
+            <input aria-label="Mã phòng" className="pvp-code-input" maxLength={6} placeholder="Mã phòng 6 ký tự" value={code} onChange={e => setCode(e.target.value.toUpperCase())} />
+          </>}
+          <button className="btn-tactile arena-enter" disabled={busy || !name.trim() || code.trim().length !== 6 || !base.trim()} onClick={() => void enter(true)}>Vào phòng <ArrowRight size={18} /></button>
+          {invited && <button className="btn-tactile" disabled={busy} onClick={dismissInvite}>Về màn tạo phòng</button>}
+        </section>
+        {!invited && <section className="pvp-card arena-create">
+          <h2><Users /> Tạo phòng chơi</h2>
+          <div className="quiz-mode-picker">
+            <button aria-pressed={mode === 'QUIZ'} className={mode === 'QUIZ' ? 'selected' : ''} onClick={() => setMode('QUIZ')}><Users size={17}/> Quiz nhóm</button>
+            <button aria-pressed={mode === 'DUEL'} className={mode === 'DUEL' ? 'selected' : ''} onClick={() => setMode('DUEL')}><Swords size={17}/> Đối kháng 1–1</button>
+          </div>
+          <p>{mode === 'QUIZ' ? 'Bạn làm chủ phòng và chơi cùng tối đa 50 bạn khác.' : 'Hai người thi đấu. Tự chuyển câu sau 5 giây hiện đáp án.'}</p>
           <label className="quiz-deck-source">Nguồn câu hỏi<select value={sourceKind} onChange={e => setSourceKind(e.target.value as 'DECK' | 'EXAM')}><option value="DECK">Bộ thẻ từ vựng</option><option value="EXAM">Bộ đề CSV đã nhập</option></select></label>
           <div className="quiz-settings"><label>Số câu{sourceKind === 'DECK' ? <select value={count} onChange={e => setCount(Number(e.target.value))}>{[5, 10, 15, 20].map(n => <option key={n} value={n}>{n} câu</option>)}</select> : <select value={examCount} onChange={e => setExamCount(Number(e.target.value))}><option value={0}>Toàn bộ ({examQuestions.length} câu)</option>{[5, 10, 20, 30, 50].map(n => <option key={n} value={n} disabled={n > examQuestions.length}>{n} câu</option>)}</select>}</label><label>Thời gian mỗi câu<select value={duration} onChange={e => setDuration(Number(e.target.value))}>{[15, 20, 30, 60].map(n => <option key={n} value={n}>{n} giây</option>)}</select></label></div>
           {sourceKind === 'DECK' ? <>
@@ -191,32 +224,68 @@ export function PvpPage() {
             </select>
           </label>
           {deckError && <p role="alert">{deckError} <button className="btn-tactile sm" onClick={retryDecks}>Thử lại</button></p>}
-          <small>Gồm thẻ trong bộ con. Cần 5–5.000 từ có nghĩa Việt và ít nhất 4 đáp án khác nhau. Cách đọc Hiragana dùng cho dạng Kanji → Hiragana.</small>
+          <small>Cần 5–5.000 từ có nghĩa Việt và ít nhất 4 đáp án khác nhau.</small>
           </> : <div className="exam-source-picker"><label>Bộ đề<select disabled={!library.loaded || !library.exams.length} value={selectedExam?.id || ''} onChange={e => { setExamId(e.target.value); setExamSection(''); setExamCount(0); }}>{!library.exams.length && <option value="">Chưa có bộ đề</option>}{library.exams.map(exam => <option key={exam.id} value={exam.id}>{exam.name} ({exam.questions.length} câu)</option>)}</select></label>
             <div className="exam-source-actions"><button className="btn-tactile sm" onClick={() => setExamEditor(null)}>Nhập CSV</button><button className="btn-tactile sm" disabled={!selectedExam} onClick={() => setExamEditor(selectedExam)}>Xem / sửa</button><button className="btn-tactile sm" disabled={!selectedExam} onClick={downloadExam}>Xuất CSV</button></div>
             {library.error && <p role="alert">{library.error} <button className="btn-tactile sm" onClick={library.retry}>Thử lại</button></p>}
             <label>Nhóm câu hỏi<select value={examSection} onChange={e => { setExamSection(e.target.value); setExamCount(0); }}><option value="">Tất cả các nhóm</option>{examSections.map(section => <option key={section} value={section}>{section}</option>)}</select></label>
             <label className="exam-shuffle"><input type="checkbox" checked={shuffleExam} onChange={e => setShuffleExam(e.target.checked)} />Xáo trộn câu hỏi</label><small>{shuffleExam ? 'Lấy ngẫu nhiên số câu đã chọn.' : 'Theo thứ tự trong file.'} Giữ nguyên thứ tự A–D và đáp án đã xác nhận.</small>
+            {mode === 'QUIZ' && <>
+              <label className="exam-shuffle"><input type="checkbox" checked={explain} onChange={e => setExplain(e.target.checked)} />Giải thích sau mỗi câu</label>
+              {missingExplanation
+                ? <small role="alert">Câu {missingExplanation.number} thiếu lời giải. Chọn “Xem / sửa” hoặc bổ sung cột explanation trong CSV.{shuffleExam && ' Khi xáo trộn, mọi câu trong nhóm đều cần lời giải.'}</small>
+                : <small>{explain ? 'Sau 5 giây hiện đáp án, cả phòng xem lời giải đến khi host chuyển tiếp.' : 'Dùng lời giải từ cột explanation trong CSV.'}</small>}
+            </>}
           </div>}
-          <button className="btn-tactile primary" disabled={busy || !name.trim() || !base.trim() || invalidSource} onClick={() => void enter(false)}>Tạo phòng <ArrowRight size={16} /></button><small>Chỉ dữ liệu trong nguồn đã chọn được gửi lên phòng. Bộ gốc vẫn lưu trên trình duyệt của bạn.</small>
-        </section>
-        <section className="pvp-card"><Swords /><h2>Tham gia bằng mã phòng</h2><p>Chọn icon, nhập tên và mã 6 ký tự từ host. Chế độ được xác định theo phòng bạn vào.</p><label>Mã phòng<input className="pvp-code-input" maxLength={6} placeholder="A1B2C3" value={code} onChange={e => setCode(e.target.value.toUpperCase())} /></label><button className="btn-tactile" disabled={busy || !name.trim() || code.trim().length !== 6 || !base.trim()} onClick={() => void enter(true)}>{avatarIcon(avatar)} Vào phòng <ArrowRight size={16} /></button></section>
-      </div>}
+          <button className="btn-tactile primary" disabled={busy || !name.trim() || !base.trim() || invalidSource} onClick={() => void enter(false)}>Tạo phòng <ArrowRight size={16} /></button><small>Chỉ gửi bộ đã chọn. Bản gốc vẫn lưu trên máy.</small>
+        </section>}
+      </div>
+      {!invited && <details className="arena-settings">
+        <summary>Cài đặt kết nối</summary>
+        <label>Địa chỉ API<input type="url" value={base} onChange={e => setBase(e.target.value)} /></label>
+      </details>}
     </> : !room ? <section className="pvp-card"><p>Đang kết nối lại phòng {session.code}…</p><button className="btn-tactile" onClick={leave}>Quay lại</button></section> : <>
       <div className="pvp-room-line"><button className="btn-tactile sm quiz-sound-toggle" onClick={toggleSound} aria-label={soundEnabled ? 'Tắt âm thanh trả lời' : 'Bật âm thanh trả lời'} aria-pressed={soundEnabled} title={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}>{soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}</button><span>{isQuiz ? 'QUIZ' : '1 VS 1'} · PHÒNG <strong>{room.code}</strong></span><button className="btn-tactile sm" onClick={async () => { try { await navigator.clipboard.writeText(room.code); setCopied(true); } catch { setError(`Mã phòng: ${room.code}`); } }}><Copy size={14} />{copied ? 'Đã sao chép' : 'Sao chép mã'}</button><button className="btn-tactile sm" onClick={leave}>{finished ? 'Trận mới' : 'Rời màn hình'}</button></div>
       {isQuiz && <div className="quiz-host-badge">{avatarIcon(room.players[0].avatar)} Host: <strong>{room.players[0].name}</strong><span>{isHost ? 'Bạn vừa chơi vừa điều khiển phòng' : 'Host sẽ điều khiển chuyển câu'}</span></div>}
       {room.phase === 'WAITING' && <><div className="quiz-invite-link"><label>Link mời vào phòng<input aria-label="Link mời vào phòng" value={inviteLink} readOnly onFocus={e => e.target.select()} /></label><button className="btn-tactile sm" onClick={() => void copyInvite()}><Copy size={14} />{linkCopied ? 'Đã sao chép link' : 'Sao chép link mời'}</button></div><Leaderboard room={room} /></>}
       {room.phase === 'WAITING' ? <section className="pvp-card pvp-center"><Users size={40} /><h2>{isQuiz ? 'Sảnh chờ Quiz' : room.players.length === 2 ? 'Đối thủ đã sẵn sàng!' : 'Chờ người thứ hai vào phòng'}</h2><p>Gửi link mời cho bạn bè, hoặc chia sẻ mã <strong>{room.code}</strong>.<br />{room.sourceName}<br />{room.total} câu · {room.seconds} giây / câu · {participants.length}{isQuiz ? '/51 người chơi (gồm host)' : '/2 người chơi'}</p>{room.you === 0 ? <button className="btn-tactile primary" disabled={busy || room.players.length < 2} onClick={() => void action('start', {})}>Bắt đầu {isQuiz ? 'Quiz' : 'trận đấu'}</button> : <p>Đã vào phòng! Đang chờ host bắt đầu…</p>}</section>
       : finished ? <><section className="pvp-card pvp-center"><Trophy size={52} /><span className="pvp-eyebrow">KẾT THÚC TRẬN ĐẤU</span><h2>{leaders.length > 1 ? `${leaders.length} người đồng hạng nhất!` : `${leaders[0]?.name} chiến thắng!`}</h2><p>Đã hoàn thành {room.total} câu. Cảm ơn mọi người đã tham gia!</p><button className="btn-tactile primary" onClick={leave}>Tạo trận mới</button></section><div className="result-tabs" role="group" aria-label="Kết quả trận đấu"><button className="btn-tactile sm" aria-pressed={resultTab === 'ranking'} onClick={() => setResultTab('ranking')}>Bảng xếp hạng</button><button className="btn-tactile sm" aria-pressed={resultTab === 'review'} onClick={() => setResultTab('review')}>Xem câu sai ({(room.review || []).filter(q => q.choice !== q.correct).length})</button></div>{resultTab === 'ranking' ? <Leaderboard room={room} results /> : <MatchReview key={room.code} items={room.review || []} sourceName={room.sourceName} onSave={saveExam} />}</>
+      : room.phase === 'EXPLANATION' && room.question?.correct != null ?
+        <section className="pvp-card explanation-panel" aria-labelledby="explanation-title">
+          <div className="explanation-body">
+            <span className="pvp-eyebrow">Câu {room.round} / {room.total} {room.question.section && ' · ' + room.question.section}</span>
+            <h2><QuestionText text={room.question.word} /></h2>
+            <div className="explanation-answer"><CheckCircle2 size={22} />{'ABCD'[room.question.correct]} · {room.question.options[room.question.correct]}</div>
+            <h3 id="explanation-title"><Lightbulb size={22} />Vì sao đáp án này đúng?</h3>
+            <p>{room.question.explanation}</p>
+          </div>
+          <div className="quiz-host-controls">
+            {isHost ? <>
+              <button className="btn-tactile" disabled={busy} onClick={() => void action('next', { round: room.round, phase: room.phase, ranking: true })}>Xem bảng xếp hạng</button>
+              <button className="btn-tactile primary" disabled={busy} onClick={next}>{room.round === room.total ? 'Xem kết quả' : 'Câu tiếp theo'} <ArrowRight size={16} /></button>
+            </> : <span>Đang chờ host chuyển tiếp…</span>}
+          </div>
+        </section>
       : room.phase === 'RANKING' ? <><Leaderboard room={room} results /><div className="quiz-host-controls"><p>Kết quả sau câu {room.round} / {room.total}</p>{isHost ? <button className="btn-tactile primary" disabled={busy} onClick={next}>{room.round === room.total ? 'Kết thúc & vinh danh' : 'Câu tiếp theo'} <ArrowRight size={16} /></button> : <p>Đang chờ host {room.round === room.total ? 'kết thúc trận' : 'chuyển câu'}…</p>}</div></>
-      : <section className="pvp-card pvp-question"><div className="pvp-question-meta"><span>Câu {room.round} / {room.total}</span><strong>{revealed ? `+${me?.earned || 0} điểm` : `${me?.answered || currentSelection ? lockedPoints : seconds > 0 ? speedPoints : 0} điểm nếu đúng`}</strong></div><div className="pvp-timer"><div style={{ width: `${Math.min(100, seconds / room.seconds * 100)}%` }} /></div><p>{questionInstruction}</p><h2 className={room.question?.type === 'IMPORTED' ? 'exam-prompt' : ''} lang={room.question?.type === 'VIETNAMESE_TO_JAPANESE' ? 'vi' : 'ja'}><QuestionText text={room.question?.word || ''} /></h2>
-        <div className="pvp-options">{room.question?.options.map((option, i) => <button lang={room.question?.type === 'JAPANESE_TO_VIETNAMESE' ? 'vi' : 'ja'} key={i} aria-pressed={selectedChoice === i} disabled={busy || revealed || !!me?.answered || seconds <= 0} className={`${!revealed && selectedChoice === i ? 'answer-selected' : ''} ${!revealed && selectedChoice !== undefined && selectedChoice !== i ? 'answer-dimmed' : ''} ${revealed && room.question?.correct === i ? 'correct' : ''} ${revealed && selectedChoice === i && room.question?.correct !== i ? 'wrong' : ''}`} onClick={() => void chooseAnswer(i)}><span>{'ABCD'[i]}</span><span className="quiz-option-text">{option}</span>{revealed && <small>{participants.filter(p => p.choice === i).length} chọn</small>}</button>)}</div>
-        <div className="pvp-feedback" aria-live="polite">{revealed ? `Bạn nhận +${me?.earned || 0} điểm.${me?.elapsedMs != null ? ` Thời gian: ${(me.elapsedMs / 1000).toFixed(1)} giây.` : ' Bạn chưa trả lời.'}` : me?.answered ? 'Đã khóa đáp án. Đang chờ mọi người…' : 'Chọn thật chính xác, trả lời thật nhanh!'}</div>
-        <div className="quiz-answer-progress"><span>{answered}/{participants.length} người đã trả lời</span><progress value={answered} max={Math.max(1, participants.length)} /></div>
-        <AnswerActivity room={room} />
+      : <section className="pvp-card pvp-question"><div className="pvp-question-meta"><span>Câu {room.round} / {room.total}</span><b>{revealed ? "Đáp án" : Math.ceil(seconds) + "s"}</b><strong>{revealed ? `+${me?.earned || 0} điểm` : `${me?.answered || currentSelection ? lockedPoints : seconds > 0 ? speedPoints : 0} điểm nếu đúng`}</strong></div><div className="pvp-timer"><div style={{ width: `${Math.min(100, seconds / room.seconds * 100)}%` }} /></div><p>{questionInstruction}</p><h2 className={room.question?.type === 'IMPORTED' ? 'exam-prompt' : ''} lang={room.question?.type === 'VIETNAMESE_TO_JAPANESE' ? 'vi' : 'ja'}><QuestionText text={room.question?.word || ''} /></h2>
+        <div className="pvp-options" data-revealed={revealed}>{room.question?.options.map((option, i) => <button lang={room.question?.type === 'JAPANESE_TO_VIETNAMESE' ? 'vi' : 'ja'} key={i} aria-pressed={selectedChoice === i} disabled={busy || revealed || !!me?.answered || seconds <= 0} className={`${!revealed && selectedChoice === i ? 'answer-selected' : ''} ${!revealed && selectedChoice !== undefined && selectedChoice !== i ? 'answer-dimmed' : ''} ${revealed && room.question?.correct === i ? 'correct' : ''} ${revealed && selectedChoice === i && room.question?.correct !== i ? 'wrong' : ''}`} onClick={() => void chooseAnswer(i)}><span>{revealed && room.question?.correct === i ? '✓' : revealed && selectedChoice === i ? '✕' : 'ABCD'[i]}</span><span className="quiz-option-text">{option}</span>{revealed && <small>{participants.filter(p => p.choice === i).length} chọn</small>}</button>)}</div>
+        <div className="answer-summary" data-state={revealed ? (isCorrect ? 'success' : 'review') : 'playing'}>
+          <div className="answer-status" role="status">
+            <span className="answer-icon"><StatusIcon size={21} aria-hidden="true" /></span>
+            <div>
+              <strong>{revealed ? `${isCorrect ? 'Chính xác!' : me?.answered ? 'Chưa đúng' : 'Chưa trả lời'} · Đáp án ${'ABCD'[room.question!.correct!]}` : me?.answered ? 'Đã khóa đáp án' : 'Chọn đáp án'}</strong>
+              <small>{revealed ? `+${me?.earned ?? 0} điểm${me?.elapsedMs != null ? ' · ' + (me.elapsedMs / 1000).toFixed(1).replace('.', ',') + ' giây' : ''}` : me?.answered ? 'Đang chờ mọi người…' : 'Trả lời nhanh để ghi thêm điểm'}</small>
+            </div>
+          </div>
+          <div className="answer-meter">
+            <span><b>{answered}/{participants.length}</b> đã trả lời</span>
+            <progress aria-label="Số người đã trả lời" value={answered} max={Math.max(1, participants.length)} />
+          </div>
+          <AnswerActivity room={room} />
+        </div>
         <div className="quiz-host-controls">
-          {revealed && <span className="pvp-feedback">Tự chuyển {room.round === room.total ? 'đến kết quả' : 'câu'} sau {nextIn} giây…</span>}
-          {isHost && <button className="btn-tactile primary" disabled={busy} onClick={next}>{revealed ? 'Xem bảng xếp hạng' : 'Kết thúc câu & hiện đáp án'} <ArrowRight size={16} /></button>}
+          {revealed && <span className="pvp-feedback">Tự chuyển {room.showExplanations ? 'đến lời giải' : room.round === room.total ? 'đến kết quả' : 'câu'} sau {nextIn} giây…</span>}
+          {isHost && !(revealed && room.showExplanations) && <button className="btn-tactile primary" disabled={busy} onClick={next}>{revealed ? 'Xem bảng xếp hạng' : 'Kết thúc câu & hiện đáp án'} <ArrowRight size={16} /></button>}
         </div>
       </section>}
     </>}

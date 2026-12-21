@@ -183,7 +183,7 @@ function getNextLocalQuestion(level: string, currentSentenceVi?: string): Practi
 }
 
 function normalizeJa(text: string): string {
-  return text.replace(/[\sã€‚ã€ï¼ï¼Ÿ!?,\\.ã€Œã€ã€Žã€ï¼ˆï¼‰()]/g, '');
+  return text.replace(/[\s。、！？!?,\\.「」『』（）()]/g, '');
 }
 
 function computeBigramSimilarity(s1: string, s2: string): number {
@@ -378,7 +378,7 @@ export const api = {
         const data: PracticeQuestion = await res.json();
         const isLegacyBrokenMock =
           data.sentenceVi.includes('bộ phim') &&
-          data.targetVocabulary.some((v) => v.includes('ç´„æŸ'));
+          data.targetVocabulary.some((v) => v.includes('約束'));
         const isDuplicate = currentSentenceVi && data.sentenceVi === currentSentenceVi;
         if (!isLegacyBrokenMock && !isDuplicate) {
           return data;

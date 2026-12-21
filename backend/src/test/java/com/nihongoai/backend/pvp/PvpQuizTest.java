@@ -75,7 +75,9 @@ class PvpQuizTest {
     @Test void quizAutomaticallyAdvancesUnlessHostOpensRanking() {
         var view = service.start(host.room().code(), host.token());
         service.next(view.code(), host.token(), 1, "PLAYING");
-        time += 3000;
+        time += 4999;
+        assertEquals("REVEAL", service.state(view.code(), first.token()).phase());
+        time += 1;
         var next = service.state(view.code(), first.token());
         assertEquals(2, next.round()); assertEquals("PLAYING", next.phase());
         service.next(view.code(), host.token(), 2, "PLAYING");

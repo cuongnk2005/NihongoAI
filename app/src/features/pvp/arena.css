@@ -1,0 +1,184 @@
+.pvp-page {
+  --violet: #7942dc;
+  --line: color-mix(in srgb, var(--ink-primary) 13%, transparent);
+  --tint: color-mix(in srgb, #9760ff 9%, var(--bg-surface));
+  max-width: 1110px;
+  padding: 12px 16px 32px;
+  font-family: system-ui, sans-serif;
+}
+.pvp-page .pvp-heading {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 78% 130%, #ad63ff, transparent 45%), linear-gradient(115deg,#371473,#6828c6);
+  border-radius: 22px;
+  padding: 24px 32px;
+  margin-bottom: 20px;
+  color: white;
+}
+.pvp-heading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#ffffff30 1.3px, transparent 1.6px) 0 0 / 17px 17px;
+  mask-image: linear-gradient(90deg,transparent 25%,black);
+}
+.pvp-page .pvp-heading h1 {color: white; font: 850 clamp(24px,3vw,38px)/1.25 system-ui; letter-spacing: -.04em; margin: 6px 0}
+.pvp-page .pvp-heading p {margin:0; font-size:14px; opacity:.9}
+.pvp-heading .pvp-eyebrow {display:inline-flex; align-items:center; gap:6px; color:#ffe378}
+.arena-art {display:flex; gap:22px; align-items:center; margin-right:5%; color:#ffc33f}
+.arena-art svg {fill:#ffcb42; stroke:#fff0a4; transform:rotate(10deg); filter:drop-shadow(0 5px #ed8424) drop-shadow(0 9px 8px #23044c55)}
+.arena-art i {font:900 32px/62px sans-serif; width:52px; text-align:center; border-radius:11px; background:#b3f8ff; color:#185695; transform:rotate(-18deg); box-shadow:0 5px #61bfdc}
+.arena-art i:last-child {background:#ffcae5; color:#aa295e; box-shadow:0 5px #f881b7; transform:rotate(18deg)}
+.arena-art::after {content:"✦"; position:absolute; color:white; font-size:26px; right:10%; top:7%; text-shadow:-200px 90px #ffe378,55px 100px #ffd450,-235px 10px #9cfff8}
+.pvp-page .pvp-columns {grid-template-columns:minmax(0, 4fr) minmax(0, 5fr)}
+.pvp-page .pvp-card {border:1px solid var(--line); border-radius:20px; box-shadow:0 5px 0 #5532840d,0 8px 28px #34165c09; min-width:0}
+.arena-invite {max-width:470px; margin:auto}
+.pvp-page :is(.arena-player,.arena-create) {padding:22px 24px}
+.pvp-columns h2,.arena-invite h2 {display:flex; align-items:center; gap:10px; margin:0 0 16px; font:800 20px/1.3 system-ui}
+.pvp-columns h2 svg,.arena-invite h2 svg {color:#9354ec}
+.pvp-page label {gap:6px; min-width:0}
+.pvp-page :is(input:not([type=checkbox]),select) {min-width:0; border:1px solid var(--line); padding:11px 12px; border-radius:11px; background:var(--bg-subtle); font-size:14px}
+.pvp-page :focus-visible {outline:3px solid #a77bff; outline-offset:2px}
+.arena-player .quiz-avatar-picker {display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); border:0; min-width:0; margin:16px 0 20px; padding:0; gap:7px}
+.quiz-avatar-picker legend {padding:0; margin-bottom:8px}
+.arena-player .quiz-avatar-picker button {padding:0; min-width:0; height:48px; font-size:25px; background:var(--tint)}
+.arena-player .quiz-avatar-picker button:is(:hover,.selected),.arena-create .quiz-mode-picker button.selected {background:#ede3ff; border-color:#8c50ed; color:#5723ab}
+.arena-player .arena-join {border-top:1px solid var(--line); padding-top:18px; margin-bottom:12px}
+.arena-player .pvp-code-input {text-align:center; font-weight:800}
+.arena-player .pvp-code-input::placeholder {font-size:14px; letter-spacing:0; font-weight:500}
+.arena-create .quiz-mode-picker {margin:0 0 7px}
+.arena-create .quiz-mode-picker button {display:flex; justify-content:center; align-items:center; gap:6px; font-weight:700; border-radius:12px; border-color:var(--line)}
+.arena-create p {margin:0; font-size:13px}
+.arena-create .quiz-deck-source {margin:12px 0 8px}
+.pvp-page .btn-tactile:is(.primary,.arena-enter) {background:#7336d5; border:0; color:white; box-shadow:0 4px #49208d; border-radius:12px; font-weight:750}
+.pvp-page .arena-enter.btn-tactile {background:#087e92; box-shadow:0 4px #075264}
+.pvp-page :is(.arena-player,.arena-create) > .btn-tactile {width:100%; min-height:44px; margin:14px 0 10px}
+.pvp-page .btn-tactile:disabled {opacity:.68}
+.arena-settings {margin:18px 4px; font-size:13px}
+.arena-settings summary {cursor:pointer; width:fit-content; margin-bottom:10px}
+.pvp-page.quiz-in-game {padding:0 6px; overflow:auto}
+.quiz-in-game .pvp-heading {padding:8px 16px; margin:0; border-radius:14px}
+.quiz-in-game .pvp-heading h1 {font-size:18px}
+.quiz-in-game .quiz-my-score {background:#361570; border-color:#ffffff52; color:white}
+.quiz-in-game .quiz-my-score small {opacity:1}
+.quiz-in-game .quiz-my-score strong {color:#ffe378}
+.quiz-in-game .explanation-panel {
+  flex:1; min-height:0; display:flex; flex-direction:column; gap:12px; overflow:auto;
+}
+.explanation-body {
+  width:min(100%,780px); margin:auto; padding:clamp(10px,2vw,26px); overflow-wrap:anywhere;
+  text-align:left; color:var(--ink-primary);
+}
+.explanation-body h2 {margin:10px 0 16px; line-height:1.45; font-size:clamp(20px,3vw,28px); white-space:pre-wrap}
+.explanation-answer,.explanation-body h3 {display:flex; align-items:center; gap:10px; font-size:18px; font-weight:800}
+.explanation-body svg {flex:none}
+.explanation-answer {padding:14px 16px; border-radius:14px; color:#075938; background:#d4fae6; white-space:pre-wrap}
+.explanation-body h3 {margin:22px 0 10px}
+.explanation-body h3 svg {color:#d58904}
+.explanation-body p {background:var(--tint); border-radius:14px; margin:0; padding:16px; font-size:17px; line-height:1.7; white-space:pre-wrap}
+.explanation-panel .quiz-host-controls {border-top:1px solid var(--line); padding-top:12px; font-size:14px}
+.quiz-in-game .pvp-timer>div {background:linear-gradient(90deg,#8e48fa,#ff73b4)}
+.quiz-in-game .pvp-options button:nth-child(1) {--tile:#106fa5}
+.quiz-in-game .pvp-options button:nth-child(2) {--tile:#087b70}
+.quiz-in-game .pvp-options button:nth-child(3) {--tile:#b35107}
+.quiz-in-game .pvp-options button:nth-child(4) {--tile:#b93267}
+.quiz-in-game .pvp-options button:is(:enabled,:disabled) {
+  background:var(--tile); color:white; border:2px solid transparent;
+  box-shadow:inset 0 -5px #0002; border-radius:14px;
+}
+.quiz-in-game .pvp-options button:hover:enabled {filter:brightness(1.12)}
+.quiz-in-game .pvp-options button span:first-child {background:#0003; border:0}
+.quiz-in-game .pvp-options button .quiz-option-text {font-weight:700; text-align:center}
+.quiz-in-game .pvp-options button.answer-selected:disabled {border-color:#ffda51; box-shadow:0 0 0 2px #ffda51}
+.quiz-in-game .pvp-options[data-revealed=false] button:disabled:not(.answer-selected) {filter:saturate(.25); opacity:.87}
+.quiz-in-game .pvp-options[data-revealed=true] button.correct:disabled {
+  background:linear-gradient(120deg,#05794c,#00854b); color:white; border-color:#62ffad;
+  box-shadow:inset 0 -5px #00482f55,0 3px 14px #05955755; opacity:1; filter:none;
+}
+.quiz-in-game .pvp-options button.correct span:first-child {background:white; color:#05794c}
+.quiz-in-game .pvp-options[data-revealed=true] button:disabled:not(.correct) {
+  background:#191a24; color:#a1a1b2; border-color:transparent; box-shadow:none; opacity:1; filter:none;
+}
+.quiz-in-game .pvp-options button.wrong span:first-child {color:#ffafba; background:#59253c}
+.answer-summary {
+  --signal:#7942dc;
+  display:grid; grid-template-columns:auto minmax(120px,1fr) minmax(150px,35%); align-items:center;
+  gap:clamp(12px,3vw,44px); padding:8px 18px; margin-top:6px; text-align:left;
+  background:color-mix(in srgb,var(--signal) 7%,var(--bg-surface));
+  border:1px solid color-mix(in srgb,var(--signal) 23%,transparent); border-radius:16px;
+  color:var(--ink-primary);
+}
+.answer-summary[data-state=success] {--signal:#078153}
+.answer-summary[data-state=review] {--signal:#b54a2b}
+.answer-status {display:flex; align-items:center; gap:12px; font-size:16px}
+.answer-icon {display:grid; place-items:center; background:var(--signal); color:white; width:40px; height:40px; border-radius:13px; flex:none}
+.answer-status small {display:block; font-size:13px; margin-top:3px}
+.answer-meter {display:grid; gap:7px; font-size:13px}
+.answer-meter b {font-size:16px}
+.answer-meter progress {appearance:none; width:100%; height:8px; border:0; border-radius:8px; overflow:hidden; background:var(--line)}
+.answer-meter progress::-webkit-progress-bar {background:transparent}
+.answer-meter progress::-webkit-progress-value {background:var(--signal); border-radius:8px}
+.answer-meter progress::-moz-progress-bar {background:var(--signal)}
+.answer-summary .quiz-answer-activity {min-width:0; min-height:0}
+.answer-summary .quiz-answer-track {
+  --diameter:68px; padding:9px 0 2px; margin:0; gap:8px; pointer-events:auto;
+}
+.answer-summary .quiz-answer-chip {
+  flex:0 0 calc(var(--diameter) + 16px); gap:5px; text-align:center; font-weight:750; font-size:13px;
+}
+.answer-summary .quiz-chip-name {max-width:100%}
+.answer-summary .quiz-avatar-orbit {
+  width:var(--diameter); height:var(--diameter); border:3px solid #9584bc;
+}
+.answer-summary .quiz-chip-avatar {font-size:calc(var(--diameter) * .7)}
+.answer-summary .quiz-chip-check {
+  width:38%; height:38%; bottom:-2px; right:-4px; background:#6941bc; border-color:white;
+}
+.answer-summary [data-state=waiting] .quiz-avatar-orbit {opacity:.6; border-style:dashed}
+.answer-summary [data-state=locked] .quiz-avatar-orbit {border-color:#8453dc}
+.answer-summary [data-state=correct] .quiz-avatar-orbit {
+  border-color:#079552; background:radial-gradient(white 30%,#a6ffae);
+  box-shadow:0 0 0 2px white,0 0 0 4px #69ed8e,0 0 14px #00c76e99;
+}
+.answer-summary [data-state=correct] .quiz-chip-avatar {filter:saturate(1.25) brightness(1.08)}
+.answer-summary [data-state=correct] .quiz-chip-check {background:#058347}
+.answer-summary :is([data-state=wrong],[data-state=skipped]) .quiz-avatar-orbit {
+  background:#181821; border-color:#434351; box-shadow:none;
+}
+.answer-summary :is([data-state=wrong],[data-state=skipped]) .quiz-chip-avatar {
+  filter:grayscale(1) brightness(.6); opacity:.75;
+}
+.answer-summary [data-state=wrong] .quiz-chip-check {background:#c33350}
+.answer-summary [data-state=skipped] .quiz-chip-check {background:#56566a}
+@media(max-height:740px) {
+  .answer-summary .quiz-answer-track {--diameter:54px}
+}
+@media(max-width:700px) {
+  .answer-summary {grid-template-columns:1fr 40%; gap:5px; padding:6px 9px}
+  .answer-status {gap:7px; font-size:13px}
+  .answer-icon {width:30px; height:30px; border-radius:10px}
+  .answer-status small,.answer-meter {font-size:11px}
+  .answer-meter {grid-area:2/1/3/3; display:flex; align-items:center; white-space:nowrap}
+  .answer-meter b {font-size:12px}
+  .answer-meter progress {min-width:0; height:6px}
+  .answer-summary .quiz-answer-track {--diameter:clamp(38px,12vw,52px); gap:2px}
+  .answer-summary .quiz-answer-chip {flex-basis:calc(var(--diameter) + 12px); font-size:11px}
+}
+.quiz-in-game .pvp-options button small {opacity:1}
+@media(max-width:860px) {
+  .pvp-page .pvp-columns {grid-template-columns:minmax(0,1fr)}
+  .arena-art i {display:none}
+  .arena-art::after {content:none}
+}
+@media(max-width:700px) {
+  .pvp-page:not(.quiz-in-game) {padding:6px 0 20px}
+  .pvp-page:not(.quiz-in-game) .pvp-heading {padding:18px; margin-bottom:14px}
+  .arena-art {display:none}
+  .pvp-page :is(.arena-player,.arena-create) {padding:16px}
+  .arena-player .quiz-avatar-picker {gap:4px}
+  .arena-player .quiz-avatar-picker button {font-size:21px; height:40px}
+  .quiz-in-game .pvp-heading h1 {font-size:14px}
+  .quiz-in-game .pvp-question-meta {font-size:11px}
+}
