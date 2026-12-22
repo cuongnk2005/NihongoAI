@@ -52,7 +52,7 @@ export function MatchReview({ items, onBack }: {
             <h1 id="match-review-title" ref={title} tabIndex={-1}>
               {practice ? 'Ôn câu sai' : 'Xem lại câu sai'}
             </h1>
-            <p>{items.length - wrong.length}/{items.length} câu đúng · {wrong.length - missed} câu sai · {missed} câu chưa trả lời</p>
+            {items.length > 0 && <p>{items.length - wrong.length}/{items.length} câu đúng · {wrong.length - missed} câu sai · {missed} câu chưa trả lời</p>}
           </div>
           {wrong.length > 0 && (
             <div className="match-review-actions">
@@ -77,7 +77,7 @@ export function MatchReview({ items, onBack }: {
       {wrong.length === 0 ? (
         <div className="pvp-card match-review-empty">
           <Check size={36} />
-          <h2>Bạn đã đúng tất cả các câu!</h2>
+          <h2>{items.length ? 'Bạn đã đúng tất cả các câu!' : 'Bạn chưa chơi câu nào trong trận này.'}</h2>
           <p>Không có câu sai để ôn lại.</p>
         </div>
       ) : practice ? (

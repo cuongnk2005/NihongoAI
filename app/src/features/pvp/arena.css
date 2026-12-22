@@ -64,6 +64,37 @@
 .quiz-in-game .quiz-my-score {background:#361570; border-color:#ffffff52; color:white}
 .quiz-in-game .quiz-my-score small {opacity:1}
 .quiz-in-game .quiz-my-score strong {color:#ffe378}
+.quiz-host-name {min-width:0; overflow-wrap:anywhere}
+.quiz-room-controls {
+  display:flex; flex-wrap:wrap; gap:6px; margin-left:auto;
+}
+.quiz-room-controls .btn-tactile {
+  min-height:36px; padding:5px 9px; font-size:12px;
+}
+.quiz-paused-banner {
+  display:flex; align-items:center; gap:8px; flex-shrink:0; padding:6px 12px;
+  border:1px solid var(--line); border-radius:8px; background:var(--tint); font-size:13px; font-weight:700;
+}
+.quiz-paused-banner svg {flex:none}
+.pvp-page .room-players-dialog {
+  width:min(480px,calc(100% - 24px)); max-height:85dvh; overflow:auto; margin:auto;
+  padding:16px; color:var(--ink-primary);
+}
+.room-players-dialog::backdrop {background:#190b32a8}
+.room-players-dialog header,.room-players-dialog li {
+  display:flex; align-items:center; gap:10px;
+}
+.room-players-dialog header {justify-content:space-between; margin-bottom:12px}
+.room-players-dialog header h2 {margin:0; font-size:19px}
+.room-players-dialog ul {list-style:none; margin:12px 0 0; padding:0}
+.room-players-dialog li {padding:7px 0; border-bottom:1px solid var(--line)}
+.room-players-dialog li:last-child {border:0}
+.room-players-dialog li strong {flex:1; min-width:0; overflow-wrap:anywhere}
+.room-players-dialog li button {flex:none}
+.room-players-dialog .btn-tactile {min-height:44px}
+@media(max-width:600px) {
+  .quiz-room-controls .btn-tactile {min-height:44px}
+}
 .quiz-in-game .explanation-panel {
   flex:1; min-height:0; display:flex; flex-direction:column; gap:12px; overflow:auto;
 }

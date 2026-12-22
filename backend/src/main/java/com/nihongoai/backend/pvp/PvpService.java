@@ -31,7 +31,8 @@ public class PvpService {
     public record ReviewItem(int round, String type, String question, List<String> options, int correct,
                              Integer choice, int earned, String section) {}
     public record View(String code, String phase, int round, int total, long serverTime, long deadline,
-                       long nextAt, int you, String mode, int seconds, String sourceName, List<PlayerView> players, QuestionView question, List<ReviewItem> review, boolean showExplanations) {}
+                       long nextAt, int you, String mode, int seconds, String sourceName, List<PlayerView> players, QuestionView question,
+                       List<ReviewItem> review, boolean showExplanations, Long pausedAt) {}
     public record Session(String token, View room) {}
     public record DeckWord(String word, String reading, String meaningVi) {}
     public record DeckSource(String name, List<DeckWord> cards) {}
@@ -46,13 +47,15 @@ public class PvpService {
         }
     }
     private static class Player {
+        final int id;
         String name, avatar, token = UUID.randomUUID().toString(); int score, earned; Integer choice; Long elapsedMs;
         final List<ReviewItem> history = new ArrayList<>();
-        Player(String name, String avatar) { this.name = name; this.avatar = avatar; }
+        Player(int id, String name, String avatar) { this.id = id; this.name = name; this.avatar = avatar; }
     }
     private static class Room {
         String code, phase = "WAITING"; List<PvpQuestionGenerator.Question> questions; List<Player> players = new ArrayList<>();
-        int index; long deadline, nextAt, touched;
+        int index, nextPlayerId; long deadline, nextAt, touched;
+        Long pausedAt;
         String mode = "DUEL"; int seconds = 15;
         String sourceName = "Kho từ backend";
     }
@@ -144,10 +147,11 @@ public class PvpService {
         if (r.questions.size() < 5) throw error("Kho chủ phòng cần ít nhất 5 từ đủ điều kiện và 4 đáp án khác nhau cho mỗi dạng câu hỏi.");
         }
         do { r.code = UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT); } while (rooms.containsKey(r.code));
-        r.players.add(new Player(cleanName, selectedAvatar)); r.touched = clock.millis(); rooms.put(r.code, r);
+        Player host = new Player(r.nextPlayerId++, cleanName, selectedAvatar);
+        r.players.add(host); r.touched = clock.millis(); rooms.put(r.code, r);
         log.info("pvp_room_created instance={} room={} mode={} questions={} activeRooms={}",
             instanceId, r.code, r.mode, r.questions.size(), rooms.size());
-        return new Session(r.players.get(0).token, view(r, 0));
+        return new Session(host.token, view(r, host));
     }
     public synchronized Session join(String code, String name) {
         return join(code, name, "fox");
@@ -155,22 +159,60 @@ public class PvpService {
     public synchronized Session join(String code, String name, String icon) {
         String selectedAvatar = avatar(icon);
         String cleanName = name(name); Room r = room(code, "join");
-        if (!r.phase.equals("WAITING") || r.players.size() >= (r.mode.equals("QUIZ") ? 51 : 2)) throw error("Phòng đã đủ người hoặc đã bắt đầu.");
-        r.players.add(new Player(cleanName, selectedAvatar));
+        advance(r);
+        boolean quiz = r.mode.equals("QUIZ");
+        if (r.phase.equals("FINISHED")) throw error("Trận đấu đã kết thúc.");
+        if (!quiz && !r.phase.equals("WAITING")) throw error("Trận đối kháng đã bắt đầu.");
+        if (r.players.size() >= (quiz ? 51 : 2)) throw error("Phòng đã đủ người.");
+        Player guest = new Player(r.nextPlayerId++, cleanName, selectedAvatar);
+        r.players.add(guest);
         log.info("pvp_player_joined instance={} room={} players={}", instanceId, r.code, r.players.size());
-        int you = r.players.size() - 1;
-        return new Session(r.players.get(you).token, view(r, you));
+        return new Session(guest.token, view(r, guest));
     }
     public synchronized View state(String code, String token) {
-        Room r = room(code, "state"); int you = player(r, token); advance(r); return view(r, you);
+        Room r = room(code, "state"); Player you = player(r, token); advance(r); return view(r, you);
     }
     public synchronized View start(String code, String token) {
         Room r = room(code, "start");
-        if (player(r, token) != 0) throw error("Chỉ chủ phòng được bắt đầu.");
+        Player host = player(r, token);
+        if (host.id != 0) throw error("Chỉ chủ phòng được bắt đầu.");
         if (!r.phase.equals("WAITING") || r.players.size() < 2) throw error("Cần có người chơi để bắt đầu.");
         r.phase = "PLAYING"; r.deadline = clock.millis() + r.seconds * 1000L;
         log.info("pvp_match_started instance={} room={} mode={} players={}", instanceId, r.code, r.mode, r.players.size());
-        return view(r, 0);
+        return view(r, host);
+    }
+    public synchronized View setPaused(String code, String token, int round, String phase, boolean paused) {
+        Room r = room(code, "pause");
+        Player host = quizHost(r, token);
+        advance(r);
+        if (round != r.index + 1 || !r.phase.equals(phase)) throw error("Lượt đã thay đổi. Vui lòng thử lại.");
+        if (r.phase.equals("WAITING") || r.phase.equals("FINISHED")) throw error("Không thể tạm dừng ở màn hình này.");
+        if (paused && r.pausedAt == null) {
+            r.pausedAt = clock.millis();
+        } else if (!paused && r.pausedAt != null) {
+            long duration = clock.millis() - r.pausedAt;
+            if (r.phase.equals("PLAYING")) r.deadline += duration;
+            if (r.phase.equals("REVEAL")) r.nextAt += duration;
+            r.pausedAt = null;
+            revealIfEveryoneAnswered(r);
+        }
+        return view(r, host);
+    }
+    public synchronized View kick(String code, String token, int playerId) {
+        Room r = room(code, "kick");
+        Player host = quizHost(r, token);
+        advance(r);
+        if (r.phase.equals("FINISHED")) throw error("Trận đấu đã kết thúc.");
+        if (playerId == host.id) throw error("Không thể mời chủ phòng ra khỏi phòng.");
+        if (!r.players.removeIf(p -> p.id == playerId)) throw error("Người chơi đã rời phòng.");
+        revealIfEveryoneAnswered(r);
+        return view(r, host);
+    }
+    private Player quizHost(Room r, String token) {
+        Player host = player(r, token);
+        if (host.id != 0 || !r.mode.equals("QUIZ"))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ chủ phòng Quiz có quyền điều khiển.");
+        return host;
     }
     /** Host advances quiz through answer reveal, leaderboard, then the next question. */
     public View next(String code, String token, int round, String phase) {
@@ -178,8 +220,9 @@ public class PvpService {
     }
     public synchronized View next(String code, String token, int round, String phase, boolean ranking) {
         Room r = room(code, "next");
-        if (player(r, token) != 0 || !r.mode.equals("QUIZ")) throw error("Chỉ host phòng quiz được chuyển lượt.");
+        Player host = quizHost(r, token);
         advance(r);
+        if (r.pausedAt != null) throw error("Trận đấu đang tạm dừng.");
         if (round != r.index + 1 || !r.phase.equals(phase)) throw error("Lượt đã thay đổi. Vui lòng thử lại.");
         switch (r.phase) {
             case "PLAYING" -> reveal(r);
@@ -194,20 +237,23 @@ public class PvpService {
             case "RANKING" -> nextQuestion(r);
             default -> throw error("Không thể chuyển lượt lúc này.");
         }
-        return view(r, 0);
+        return view(r, host);
     }
     public synchronized View answer(String code, String token, int round, int choice) {
-        Room r = room(code, "answer"); int you = player(r, token); advance(r);
+        Room r = room(code, "answer"); Player p = player(r, token); advance(r);
+        if (r.pausedAt != null) throw error("Trận đấu đang tạm dừng.");
         if (!r.phase.equals("PLAYING") || round != r.index + 1) throw error("Câu hỏi đã kết thúc.");
-        Player p = r.players.get(you);
         if (p.choice != null) throw error("Bạn đã trả lời câu này.");
         if (choice < 0 || choice > 3) throw error("Lựa chọn không hợp lệ.");
         p.choice = choice;
         p.elapsedMs = Math.max(0, r.seconds * 1000L - (r.deadline - clock.millis()));
         p.earned = choice == r.questions.get(r.index).correct() ? 500 + (int)(500 * Math.max(0, r.deadline - clock.millis()) / (r.seconds * 1000L)) : 0;
         p.score += p.earned;
-        if (r.players.stream().allMatch(x -> x.choice != null)) reveal(r);
-        return view(r, you);
+        revealIfEveryoneAnswered(r);
+        return view(r, p);
+    }
+    private void revealIfEveryoneAnswered(Room r) {
+        if (r.pausedAt == null && r.phase.equals("PLAYING") && r.players.stream().allMatch(p -> p.choice != null)) reveal(r);
     }
     private Room room(String code, String operation) {
         Room r = code == null ? null : rooms.get(code.toUpperCase(Locale.ROOT));
@@ -228,8 +274,8 @@ public class PvpService {
             instanceId, operation, r.code, r.phase, r.index + 1, r.players.size(), clock.millis() - r.touched,
             TTL_MS, clock.millis() - startedAt);
     }
-    private int player(Room r, String token) {
-        for (int i = 0; i < r.players.size(); i++) if (r.players.get(i).token.equals(token)) return i;
+    private Player player(Room r, String token) {
+        for (Player p : r.players) if (p.token.equals(token)) return p;
         log.warn("pvp_session_invalid instance={} room={} phase={} players={}", instanceId, r.code, r.phase, r.players.size());
         throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Phiên chơi không hợp lệ.");
     }
@@ -245,23 +291,21 @@ public class PvpService {
             r.players.forEach(p -> { p.choice = null; p.earned = 0; p.elapsedMs = null; }); }
     }
     private void advance(Room r) {
+        if (r.pausedAt != null) return;
         if (r.phase.equals("PLAYING") && clock.millis() >= r.deadline) reveal(r);
         if (r.phase.equals("REVEAL") && clock.millis() >= r.nextAt) {
             if (r.questions.get(r.index).explanation() != null) r.phase = "EXPLANATION";
             else nextQuestion(r);
         }
     }
-    private View view(Room r, int you) {
+    private View view(Room r, Player you) {
         boolean reveal = Set.of("REVEAL", "EXPLANATION", "RANKING", "FINISHED").contains(r.phase);
         PvpQuestionGenerator.Question q = r.questions.get(r.index);
-        return new View(r.code, r.phase, r.index + 1, r.questions.size(), clock.millis(), r.deadline, r.nextAt, you, r.mode, r.seconds, r.sourceName,
-            java.util.stream.IntStream.range(0, r.players.size()).mapToObj(i -> {
-                Player p = r.players.get(i);
-                return new PlayerView(i, p.name, p.avatar, reveal ? p.score : p.score - p.earned,
-                    p.choice != null, reveal || i == you ? p.choice : null, reveal ? p.earned : 0, reveal || i == you ? p.elapsedMs : null);
-            }).toList(),
+        return new View(r.code, r.phase, r.index + 1, r.questions.size(), clock.millis(), r.deadline, r.nextAt, you.id, r.mode, r.seconds, r.sourceName,
+            r.players.stream().map(p -> new PlayerView(p.id, p.name, p.avatar, reveal ? p.score : p.score - p.earned,
+                p.choice != null, reveal || p == you ? p.choice : null, reveal ? p.earned : 0, reveal || p == you ? p.elapsedMs : null)).toList(),
             r.phase.equals("WAITING") ? null : new QuestionView(q.type().name(), q.word(), q.options(), reveal ? q.correct() : null, q.section(),
                 r.phase.equals("EXPLANATION") ? q.explanation() : null),
-            r.phase.equals("FINISHED") ? List.copyOf(r.players.get(you).history) : List.of(), q.explanation() != null);
+            r.phase.equals("FINISHED") ? List.copyOf(you.history) : List.of(), q.explanation() != null, r.pausedAt);
     }
 }
