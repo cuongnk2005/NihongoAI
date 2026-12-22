@@ -1,47 +1,116 @@
-import { useState } from 'react';
-import { Check, RotateCcw, Save } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Check, RotateCcw, Save, Star } from 'lucide-react';
 import type { ReviewItem } from './api';
 import { QuestionText } from './exams/QuestionText';
-import type { QuizExam } from './exams/quizImport';
+import { QuizReviewPractice } from './QuizReviewPractice';
+import { quizReviewQuestionId, useQuizReviewDeck } from './useQuizReviewDeck';
 
-export function MatchReview({ items, sourceName, onSave }: {
-  items: ReviewItem[]; sourceName: string; onSave: (exam: QuizExam) => Promise<void>;
+export function MatchReview({ items, onBack }: {
+  items: ReviewItem[];
+  onBack: () => void;
 }) {
-  const wrong = items.filter(item => item.choice !== item.correct);
+  const wrong = useMemo(() => items.filter(item => item.choice !== item.correct)
+    .map(item => ({ ...item, savedId: quizReviewQuestionId(item) })), [items]);
   const missed = wrong.filter(item => item.choice === null).length;
-  const [practice, setPractice] = useState(false); const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [saving, setSaving] = useState(false); const [saved, setSaved] = useState(false); const [error, setError] = useState('');
-  const question = wrong[index];
-  const answered = question ? answers[question.round] : undefined;
-  const correctCount = wrong.filter(q => answers[q.round] === q.correct).length;
-  async function save() {
-    setSaving(true); setError('');
+  const [practice, setPractice] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const title = useRef<HTMLHeadingElement>(null);
+  const deck = useQuizReviewDeck();
+  const savedIds = useMemo(() => new Set(deck.questions?.map(question => question.id)), [deck.questions]);
+  const allSaved = wrong.every(question => savedIds.has(question.savedId));
+
+  useEffect(() => {
+    if (practice) return;
+    window.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
+  }, [practice]);
+
+  async function save(questions: ReviewItem[], message: string) {
+    setSaving(true);
+    setError('');
+    setNotice('');
     try {
-      await onSave({ id: crypto.randomUUID(), name: `Ôn câu sai - ${sourceName}`.slice(0, 200), createdAt: new Date().toISOString(),
-        questions: wrong.map(q => ({ number: q.round, section: q.section, question: q.question, options: q.options, correct: q.correct })) });
-      setSaved(true);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Không lưu được bộ ôn tập.'); }
-    finally { setSaving(false); }
+      await deck.save(questions);
+      setNotice(message);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không lưu được bộ ôn tập.');
+    } finally {
+      setSaving(false);
+    }
   }
-  function restart() { setPractice(true); setIndex(0); setAnswers({}); }
-  return <section className="pvp-card match-review" aria-label="Xem lại câu sai">
-    <header><div><h2>Xem lại & ôn câu sai</h2><p>{items.length - wrong.length}/{items.length} câu đúng · {wrong.length - missed} câu sai · {missed} câu chưa trả lời</p></div>
-      {wrong.length > 0 && <div className="match-review-actions"><button className="btn-tactile sm" onClick={restart}><RotateCcw size={14} />Làm lại câu sai</button><button className="btn-tactile sm" disabled={saving || saved} onClick={() => void save()}><Save size={14} />{saved ? 'Đã lưu để ôn sau' : saving ? 'Đang lưu…' : 'Lưu bộ ôn tập'}</button></div>}
-    </header>
-    {error && <p role="alert" className="pvp-error">{error}</p>}
-    {saved && <p className="match-review-saved" role="status">Đã lưu trên trình duyệt này. Tìm bộ ôn tập trong “Bộ đề CSV đã nhập” khi tạo phòng.</p>}
-    {wrong.length === 0 ? <div className="match-review-empty"><Check size={36} /><h3>Bạn đã đúng tất cả các câu!</h3><p>Không có câu sai để ôn lại.</p></div>
-    : practice ? <div className="match-review-scroll"><div className="match-review-practice-head"><span>Ôn {index + 1}/{wrong.length} · Câu {question.round} trong trận</span><button className="btn-tactile sm" onClick={() => setPractice(false)}>Xem danh sách</button></div>
-      <h3 className="review-question"><QuestionText text={question.question} /></h3>
-      <div className="review-options">{question.options.map((option, i) => <button key={i} disabled={answered !== undefined}
-        className={`${answered !== undefined && i === question.correct ? 'is-correct' : ''} ${answered === i && i !== question.correct ? 'is-wrong' : ''}`}
-        onClick={() => setAnswers(previous => ({ ...previous, [question.round]: i }))}><b>{'ABCD'[i]}</b><span>{option}</span></button>)}</div>
-      {answered !== undefined && <p className="review-practice-feedback" role="status">{answered === question.correct ? 'Chính xác!' : `Chưa đúng. Đáp án: ${'ABCD'[question.correct]} — ${question.options[question.correct]}`}</p>}
-      <div className="match-review-actions">{index < wrong.length - 1 ? <button className="btn-tactile primary" disabled={answered === undefined} onClick={() => setIndex(n => n + 1)}>Câu tiếp theo</button> : answered !== undefined && <><p>Đã ôn xong: đúng {correctCount}/{wrong.length} câu. Lượt ôn không thay đổi điểm trận đấu.</p><button className="btn-tactile" onClick={restart}>Ôn lại lần nữa</button></>}</div>
-    </div>
-    : <div className="match-review-scroll">{wrong.map(q => <article className="review-item" key={q.round}><div className="review-item-heading"><b>Câu {q.round}</b><small>{q.section} · {q.choice === null ? 'Chưa trả lời' : 'Trả lời sai'}</small></div><h3 className="review-question"><QuestionText text={q.question} /></h3>
-      <div className="review-options">{q.options.map((option, i) => <div key={i} className={`${i === q.correct ? 'is-correct' : ''} ${q.choice === i && i !== q.correct ? 'is-wrong' : ''}`}><b>{'ABCD'[i]}</b><span>{option}</span><small>{i === q.correct ? '✓ Đáp án đúng' : q.choice === i ? 'Bạn đã chọn' : ''}</small></div>)}</div>
-    </article>)}</div>}
-  </section>;
+
+  return (
+    <section className="match-review" aria-labelledby="match-review-title">
+      <header className="pvp-card match-review-header">
+        <button className="btn-tactile match-review-back" onClick={onBack}>
+          <ArrowLeft size={16} /> Về bảng xếp hạng
+        </button>
+        <div className="match-review-heading">
+          <div>
+            <h1 id="match-review-title" ref={title} tabIndex={-1}>
+              {practice ? 'Ôn câu sai' : 'Xem lại câu sai'}
+            </h1>
+            <p>{items.length - wrong.length}/{items.length} câu đúng · {wrong.length - missed} câu sai · {missed} câu chưa trả lời</p>
+          </div>
+          {wrong.length > 0 && (
+            <div className="match-review-actions">
+              {practice
+                ? <button className="btn-tactile" onClick={() => setPractice(false)}>Xem danh sách</button>
+                : <button className="btn-tactile primary" onClick={() => setPractice(true)}><RotateCcw size={16} /> Làm lại câu sai</button>}
+              <button className="btn-tactile" disabled={saving || !deck.questions || allSaved}
+                onClick={() => void save(wrong, 'Đã lưu tất cả câu sai vào Bộ thẻ → Ôn lại.')}>
+                <Save size={16} /> {allSaved ? 'Đã lưu tất cả câu sai' : saving ? 'Đang lưu…' : 'Lưu tất cả câu sai'}
+              </button>
+            </div>
+          )}
+        </div>
+        {deck.error && <div className="match-review-actions">
+          <p role="alert">{deck.error}</p>
+          <button className="btn-tactile" onClick={deck.retry}>Thử lại</button>
+        </div>}
+        {error && <p role="alert" className="pvp-error">{error}</p>}
+        {notice && <p className="match-review-saved" role="status">{notice}</p>}
+      </header>
+
+      {wrong.length === 0 ? (
+        <div className="pvp-card match-review-empty">
+          <Check size={36} />
+          <h2>Bạn đã đúng tất cả các câu!</h2>
+          <p>Không có câu sai để ôn lại.</p>
+        </div>
+      ) : practice ? (
+        <QuizReviewPractice questions={wrong} label={q => `Câu ${q.round} trong trận`} />
+      ) : wrong.map(q => {
+        const saved = savedIds.has(q.savedId);
+        const starLabel = saved ? `Đã lưu câu ${q.round} vào bộ Ôn lại` : `Lưu câu ${q.round} vào bộ Ôn lại`;
+        return (
+          <article className="pvp-card review-item" key={q.round}>
+            <div className="review-item-bar">
+              <div className="review-item-heading">
+                <b>Câu {q.round}{q.section && ` · ${q.section}`}</b>
+                <span>{q.choice === null ? 'Chưa trả lời' : 'Trả lời sai'}</span>
+              </div>
+              <button className="btn-tactile review-star" aria-label={starLabel} aria-pressed={saved} title={starLabel}
+                disabled={saving || !deck.questions || saved}
+                onClick={() => void save([q], `Đã lưu câu ${q.round} vào Bộ thẻ → Ôn lại.`)}>
+                <Star size={21} aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
+              </button>
+            </div>
+            <h2 className="review-question"><QuestionText text={q.question} /></h2>
+            <div className="review-options">
+              {q.options.map((option, i) => (
+                <div key={i} className={i === q.correct ? 'is-correct' : q.choice === i ? 'is-wrong' : ''}>
+                  <b>{'ABCD'[i]}</b><span>{option}</span>
+                  {i === q.correct && <small>Đáp án đúng</small>}
+                  {q.choice === i && <small>Bạn đã chọn</small>}
+                </div>
+              ))}
+            </div>
+          </article>
+        );
+      })}
+    </section>
+  );
 }

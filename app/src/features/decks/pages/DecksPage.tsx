@@ -1,12 +1,14 @@
 import React, { useState, useRef } from 'react';
 import { 
   Settings, Trash2, Edit3, Plus, AlertTriangle, X, ChevronRight, ChevronDown, 
-  GripVertical, Folder, ArrowUpRight, Play, BookOpen, RefreshCw, Upload, Copy
+  GripVertical, Folder, ArrowUpRight, Play, BookOpen, RefreshCw, Upload, Copy, ArrowLeft
 } from 'lucide-react';
 import { Flashcard, CardType } from '../../../types';
 import { CsvImportModal, DeckOption, CsvImportResult, buildAiCsvPrompt } from '../components/CsvImportModal';
 import { useSavedDecks } from '../useSavedDecks';
 import { api } from '../../../services/apiConfig';
+import { QuizReviewPractice } from '../../pvp/QuizReviewPractice';
+import { useQuizReviewDeck } from '../../pvp/useQuizReviewDeck';
 
 export interface DeckNode {
   id: string;
@@ -429,6 +431,8 @@ const moveDeckNode = (draggedId: string, targetParentId: string | null, tree: De
 };
 
 export const DecksPage: React.FC<DecksPageProps> = ({ onStudyDeck }) => {
+  const quizReview = useQuizReviewDeck();
+  const [showQuizReview, setShowQuizReview] = useState(false);
   const [selectedDeckId, setSelectedDeckId] = useState<string>('minna');
   const [menuDeck, setMenuDeck] = useState<DeckNode | null>(null);
   const [deckToDelete, setDeckToDelete] = useState<DeckNode | null>(null);
@@ -995,6 +999,22 @@ export const DecksPage: React.FC<DecksPageProps> = ({ onStudyDeck }) => {
     });
   };
 
+  if (showQuizReview && quizReview.questions?.length) {
+    return (
+      <div className="pvp-page pvp-review-page">
+        <section className="match-review" aria-labelledby="quiz-review-deck-title">
+          <header className="pvp-card match-review-header">
+            <button className="btn-tactile match-review-back" onClick={() => setShowQuizReview(false)}>
+              <ArrowLeft size={16} /> Về bộ thẻ
+            </button>
+            <div className="match-review-heading"><h1 id="quiz-review-deck-title">Ôn lại</h1></div>
+          </header>
+          <QuizReviewPractice questions={quizReview.questions} />
+        </section>
+      </div>
+    );
+  }
+
   if (!loaded) return <div role="status" style={{ padding: 24 }}>
     <p>{storageError || 'Đang khôi phục bộ thẻ đã lưu…'}</p>
     {storageError && <button className="btn-tactile" onClick={retryStorage}>Thử lại</button>}
@@ -1050,6 +1070,24 @@ export const DecksPage: React.FC<DecksPageProps> = ({ onStudyDeck }) => {
           </button>
         </div>
       </div>
+
+      <section className="quiz-review-deck" aria-labelledby="quiz-review-deck-title">
+        <div>
+          <h2 id="quiz-review-deck-title">Ôn lại</h2>
+          {quizReview.error ? <p role="alert">{quizReview.error}</p> : (
+            <p>{quizReview.questions
+              ? quizReview.questions.length
+                ? `${quizReview.questions.length} câu hỏi Quiz đã lưu`
+                : 'Chưa có câu hỏi. Bạn có thể lưu câu sai sau khi chơi Quiz.'
+              : 'Đang tải câu hỏi Quiz…'}</p>
+          )}
+        </div>
+        {quizReview.error
+          ? <button className="btn-tactile" onClick={quizReview.retry}>Thử lại</button>
+          : <button className="btn-tactile" disabled={!quizReview.questions?.length} onClick={() => setShowQuizReview(true)}>
+            <Play size={16} /> Bắt đầu quiz
+          </button>}
+      </section>
 
       {/* CSV Import Success Notification Banner */}
       {importSuccessMsg && (
