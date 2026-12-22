@@ -1,7 +1,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { Upload, FileText, X, CheckCircle2, AlertCircle, Download, Copy, Check, Sparkles } from 'lucide-react';
 import { Flashcard, CardType } from '../../../types';
-import { parseAnkiCsv, CsvDelimiter } from '../../../utils/csvParser';
+import { parseAnkiCsv, sanitizeAnkiField, CsvDelimiter } from '../../../utils/csvParser';
 
 export interface DeckOption {
   id: string;
@@ -310,7 +310,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
 
     dataRows.forEach((row, idx) => {
       const actualRowNumber = hasHeader ? idx + 2 : idx + 1;
-      const getVal = (colIdx: number) => (colIdx >= 0 && colIdx < row.length ? row[colIdx].trim() : '');
+      const getVal = (colIdx: number) => (colIdx >= 0 && colIdx < row.length ? sanitizeAnkiField(row[colIdx]) : '');
 
       const primary = getVal(colPrimary);
       const reading = getVal(colReading);

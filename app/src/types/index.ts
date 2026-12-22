@@ -1,4 +1,4 @@
-﻿export interface Vocabulary {
+export interface Vocabulary {
   id?: number;
   word: string;
   reading: string;
@@ -55,6 +55,7 @@ export type AnkiCardState = 'new' | 'learning' | 'review' | 'relearning';
 
 export interface Flashcard {
   id: number;
+  backendCardId?: number;
   word: string;
   reading?: string;
   meaningVi?: string;
