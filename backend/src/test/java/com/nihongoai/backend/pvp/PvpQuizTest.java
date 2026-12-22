@@ -43,7 +43,83 @@ class PvpQuizTest {
         assertNull(answered.question().correct());
         assertThrows(ResponseStatusException.class, () -> service.answer(view.code(), host.token(), 1, answer));
         assertThrows(ResponseStatusException.class, () -> service.next(view.code(), first.token(), 1, "PLAYING"));
-        assertThrows(ResponseStatusException.class, () -> service.join(view.code(), "Late", "cat"));
+        assertThrows(ResponseStatusException.class, () -> service.setPaused(view.code(), first.token(), 1, "PLAYING", true));
+        assertThrows(ResponseStatusException.class, () -> service.kick(view.code(), first.token(), 2));
+    }
+    @Test void pauseFreezesQuestionTimingAndScoring() {
+        var view = service.start(host.room().code(), host.token());
+        String code = view.code();
+        time += 10000;
+        var paused = service.setPaused(code, host.token(), 1, "PLAYING", true);
+        assertEquals(20000, paused.deadline() - paused.pausedAt());
+        time += 45000;
+        var guest = service.state(code, first.token());
+        assertEquals("PLAYING", guest.phase());
+        assertEquals(paused.pausedAt(), guest.pausedAt());
+        assertThrows(ResponseStatusException.class, () -> service.answer(code, first.token(), 1, correct(view)));
+        assertThrows(ResponseStatusException.class, () -> service.next(code, host.token(), 1, "PLAYING"));
+        var resumed = service.setPaused(code, host.token(), 1, "PLAYING", false);
+        assertNull(resumed.pausedAt());
+        assertEquals(time + 20000, resumed.deadline());
+        service.answer(code, first.token(), 1, correct(view));
+        var reveal = service.next(code, host.token(), 1, "PLAYING");
+        assertEquals(833, reveal.players().get(1).score());
+        assertEquals(10000L, reveal.players().get(1).elapsedMs());
+    }
+    @Test void pauseFreezesAutomaticAdvanceAfterReveal() {
+        String code = service.start(host.room().code(), host.token()).code();
+        service.next(code, host.token(), 1, "PLAYING");
+        time += 1000;
+        service.setPaused(code, host.token(), 1, "REVEAL", true);
+        time += 20000;
+        assertEquals("REVEAL", service.state(code, first.token()).phase());
+        assertEquals(time + 4000, service.setPaused(code, host.token(), 1, "REVEAL", false).nextAt());
+        time += 3999;
+        assertEquals("REVEAL", service.state(code, first.token()).phase());
+        time++;
+        assertEquals(2, service.state(code, first.token()).round());
+    }
+    @Test void kickRevokesSessionWithoutRenumberingRemainingPlayersOrAdvancingPausedGame() {
+        var view = service.start(host.room().code(), host.token());
+        String code = view.code();
+        int answer = correct(view);
+        assertThrows(ResponseStatusException.class, () -> service.kick(code, host.token(), host.room().you()));
+        service.answer(code, host.token(), 1, answer);
+        service.answer(code, second.token(), 1, answer);
+        service.setPaused(code, host.token(), 1, "PLAYING", true);
+        var kicked = service.kick(code, host.token(), first.room().you());
+        assertEquals(List.of(0, 2), kicked.players().stream().map(PvpService.PlayerView::id).toList());
+        assertEquals("PLAYING", kicked.phase());
+        assertEquals(401, assertThrows(ResponseStatusException.class, () -> service.state(code, first.token())).getStatusCode().value());
+        assertThrows(ResponseStatusException.class, () -> service.answer(code, first.token(), 1, answer));
+        assertEquals(2, service.state(code, second.token()).you());
+        assertEquals("REVEAL", service.setPaused(code, host.token(), 1, "PLAYING", false).phase());
+        assertEquals(3, service.join(code, "New guest", "cat").room().you());
+    }
+    @Test void lateGuestSharesCurrentDeadlineStartsAtZeroAndOnlyReviewsJoinedRounds() {
+        String code = service.start(host.room().code(), host.token()).code();
+        service.next(code, host.token(), 1, "PLAYING");
+        time += 6000;
+        var current = service.state(code, host.token());
+        time += 10000;
+        var late = service.join(code, "Late", "cat");
+        assertEquals(2, late.room().round());
+        assertEquals("PLAYING", late.room().phase());
+        assertEquals(current.deadline(), late.room().deadline());
+        assertEquals(current.question(), late.room().question());
+        assertEquals(0, late.room().players().get(3).score());
+        service.answer(code, late.token(), 2, correct(late.room()));
+        var reveal = service.next(code, host.token(), 2, "PLAYING");
+        assertEquals(833, reveal.players().get(3).score());
+        service.next(code, host.token(), 2, "REVEAL");
+        service.next(code, host.token(), 2, "RANKING");
+        for (int round = 3; round <= 5; round++) {
+            service.next(code, host.token(), round, "PLAYING");
+            service.next(code, host.token(), round, "REVEAL");
+            service.next(code, host.token(), round, "RANKING");
+        }
+        assertEquals(List.of(2, 3, 4, 5), service.state(code, late.token()).review().stream().map(PvpService.ReviewItem::round).toList());
+        assertThrows(ResponseStatusException.class, () -> service.join(code, "Too late", "cat"));
     }
     @Test void waitsForAllPlayersAndHostControlsEveryTransition() {
         var view = service.start(host.room().code(), host.token()); int answer = correct(view);
