@@ -53,7 +53,7 @@ class PvpServiceTest {
         var result = service.answer(view.code(), guest.token(), 1, choice);
         assertEquals("REVEAL", result.phase()); assertEquals(choice, result.question().correct());
         assertEquals(1000, result.players().get(0).score()); assertEquals(750, result.players().get(1).score());
-        time += 3000; var next = service.state(view.code(), host.token());
+        time += 5000; var next = service.state(view.code(), host.token());
         assertEquals(2, next.round()); assertFalse(next.players().get(0).answered());
         assertThrows(ResponseStatusException.class, () -> service.answer(view.code(), host.token(), 1, choice));
     }
@@ -64,7 +64,7 @@ class PvpServiceTest {
             int round = i;
             assertThrows(ResponseStatusException.class, () -> service.answer(host.room().code(), host.token(), round, 0));
             assertEquals("REVEAL", service.state(view.code(), host.token()).phase());
-            time += 3000; view = service.state(view.code(), host.token());
+            time += 5000; view = service.state(view.code(), host.token());
         }
         assertEquals("FINISHED", view.phase()); assertEquals(0, view.players().get(0).score());
     }
@@ -73,5 +73,25 @@ class PvpServiceTest {
         assertThrows(ResponseStatusException.class, () -> service.create("Host", 5));
         assertThrows(ResponseStatusException.class, () -> service.create(" ", 5));
         assertThrows(ResponseStatusException.class, () -> service.create("Host", 999));
+    }
+
+    @Test void diagnosticsDistinguishMissingExpiredAndInvalidSessionWithoutTokens() {
+        var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(PvpService.class);
+        var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        appender.start(); logger.addAppender(appender);
+        try {
+            assertThrows(ResponseStatusException.class, () -> service.state("ZZZZZZ", host.token()));
+            assertThrows(ResponseStatusException.class, () -> service.state(host.room().code(), "private-token"));
+            time += 3600001;
+            assertThrows(ResponseStatusException.class, () -> service.state(host.room().code(), host.token()));
+            var messages = appender.list.stream().map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage).toList();
+            assertTrue(messages.stream().anyMatch(m -> m.contains("pvp_room_missing") && m.contains("operation=state") && m.contains("room=ZZZZZZ")));
+            assertTrue(messages.stream().anyMatch(m -> m.contains("pvp_room_expired") && m.contains("idleMs=3600001") && m.contains("ttlMs=3600000")));
+            assertTrue(messages.stream().anyMatch(m -> m.contains("pvp_session_invalid")));
+            assertTrue(messages.stream().allMatch(m -> m.contains("instance=")));
+            assertTrue(messages.stream().noneMatch(m -> m.contains(host.token()) || m.contains("private-token")));
+        } finally {
+            logger.detachAppender(appender); appender.stop();
+        }
     }
 }

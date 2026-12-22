@@ -20,6 +20,14 @@ const { parseQuizCsv, examErrors, exportExamCsv } = load('src/features/pvp/exams
 const header = 'number,section,question,option_a,option_b,option_c,option_d,correct_answer';
 const row = '1,Reading,学校はどこですか。,ここ,そこ,あそこ,どこ,A';
 
+test('preserves explanations and accepts older CSV files without them', () => {
+  assert.equal(parseQuizCsv(header + '\n' + row)[0].explanation, '');
+  const questions = parseQuizCsv(header + ',explanation\n' + row + ',"Ở đây, gần người nói.\n""ここ"""');
+  assert.equal(questions[0].explanation, 'Ở đây, gần người nói.\n"ここ"');
+  assert.deepEqual(parseQuizCsv(exportExamCsv({ questions })), questions);
+  assert.ok(examErrors([{ ...questions[0], explanation: 'a'.repeat(4001) }])[0].length);
+});
+
 test('reads UTF-8 BOM, Japanese, Vietnamese, quoted commas, escaped quotes and multiline questions', () => {
   const questions = parseQuizCsv('\uFEFF' + header + '\r\n1,Reading,"【学校】, ở đâu?\n""Chọn""",ここ,そこ,あそこ,どこ,b');
   assert.equal(questions[0].question, '【学校】, ở đâu?\n"Chọn"');

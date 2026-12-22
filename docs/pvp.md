@@ -7,7 +7,7 @@
 3. Tối đa 50 người khác nhập tên, chọn icon và mã phòng. Host vừa điều khiển vừa trả lời, nhận điểm và xuất hiện trong bảng xếp hạng như mọi người (tổng tối đa 51 người gồm host).
 4. Host bắt đầu khi có ít nhất một người chơi. Phòng khóa người mới khi bắt đầu.
 5. Cả phòng nhận cùng câu hỏi và thứ tự 4 đáp án. Mỗi người được trả lời một lần. Điểm và thời gian của lượt hiện tại chỉ công bố khi mọi người đã trả lời, hết giờ hoặc host chủ động kết thúc câu.
-6. Sau đáp án, trò chơi tự chuyển câu sau 3 giây (lượt cuối chuyển đến kết quả). Trong thời gian công bố đáp án, host có thể bấm **Xem bảng xếp hạng** để tạm dừng tự chuyển và mở bảng điểm cho cả phòng. Host bấm **Câu tiếp theo** để tiếp tục, hoặc **Kết thúc & vinh danh** ở lượt cuối. Khách không có quyền chuyển câu.
+6. Sau đáp án, trò chơi tự chuyển câu sau 5 giây (lượt cuối chuyển đến kết quả). Trong thời gian công bố đáp án, host có thể bấm **Xem bảng xếp hạng** để tạm dừng tự chuyển và mở bảng điểm cho cả phòng. Host bấm **Câu tiếp theo** để tiếp tục, hoặc **Kết thúc & vinh danh** ở lượt cuối. Khách không có quyền chuyển câu.
 7. Icon xếp hàng ngang từ trái sang phải theo tổng điểm giảm dần, có hiệu ứng đổi vị trí. Sau mỗi câu hiển thị thêm điểm nhận được và thời gian trả lời; không trả lời nhận 0 điểm. Bằng điểm thì đồng hạng, thứ tự hiển thị ổn định theo lúc vào phòng.
 
 ## Link mời vào phòng
@@ -21,9 +21,11 @@ Link có dạng `https://<frontend>/?room=ABC123`. Nếu dùng API khác cấu h
 Trong phần tạo phòng, chọn **Nguồn câu hỏi → Bộ đề CSV đã nhập → Nhập CSV**. File UTF-8 tối đa 2 MB, 1–500 câu, có các cột (có thể đổi thứ tự):
 
 ```csv
-number,section,question,option_a,option_b,option_c,option_d,correct_answer
-1,Kanji Reading,彼は ダンスが【得意】だ。,どおくい,とおくい,どくい,とくい,D
+number,section,question,option_a,option_b,option_c,option_d,correct_answer,explanation
+1,Kanji Reading,彼は ダンスが【得意】だ。,どおくい,とおくい,どくい,とくい,D,得意 đọc là とくい và có nghĩa là giỏi một việc gì đó.
 ```
+
+Trong phòng Quiz dùng bộ đề CSV, bật **Giải thích sau mỗi câu** để hiện lời giải sau 5 giây công bố đáp án. Host chọn chuyển câu hoặc xem bảng xếp hạng khi mọi người đọc xong. Mỗi câu được chọn cần có nội dung trong cột `explanation` (tối đa 4.000 ký tự). Khi xáo trộn, mọi câu trong nhóm đều cần lời giải. CSV cũ vẫn dùng được khi tắt tính năng.
 
 CSV/TSV, dấu ngoặc kép bao ô có dấu phẩy, dấu ngoặc kép thoát và ô nhiều dòng đều được hỗ trợ. `correct_answer` là A/B/C/D. Đây là nhập dữ liệu có sẵn đáp án, không dùng AI để giải đề. Chưa hỗ trợ Word/PDF/OCR.
 
@@ -67,7 +69,7 @@ Bộ thẻ nguồn thuộc trình duyệt host, được gửi đến backend ch
 - Mỗi câu có thời gian theo cấu hình host. Đúng: `500 + floor(500 × thời gian còn lại / thời gian mỗi câu)`; sai hoặc hết giờ: 0 điểm.
 - Máy chủ tính thời gian và điểm lúc nhận đáp án. Độ trễ mạng có ảnh hưởng đến điểm tốc độ.
 - Cả hai được trả lời độc lập; trả lời trước không khóa lượt của đối thủ.
-- Khi cả hai đã trả lời hoặc hết giờ, hiện đáp án và điểm trong 3 giây rồi chuyển câu. Tổng điểm cao hơn thắng; bằng điểm là hòa.
+- Khi cả hai đã trả lời hoặc hết giờ, hiện đáp án và điểm trong 5 giây rồi chuyển câu. Tổng điểm cao hơn thắng; bằng điểm là hòa.
 - Đáp án và điểm câu hiện tại được giữ kín đến lúc công bố. Token phiên riêng kiểm soát quyền bắt đầu/trả lời.
 - Giao diện lấy trạng thái mỗi 500 ms và tự kết nối lại. Tải lại cùng tab giữ phiên; **Rời màn hình** bỏ phiên trên tab, không giải phóng chỗ trong phòng. Người còn lại có thể hoàn thành trận qua thời hạn mỗi câu.
 - Phòng lưu trong RAM, hết hạn sau 1 giờ không truy cập; khởi động lại backend sẽ mất phòng. Chưa có lưu lịch sử, chơi lại trong cùng phòng, xử thua do thoát hoặc ghép trận công khai.
