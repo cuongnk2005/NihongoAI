@@ -64,8 +64,10 @@ export function PvpPage() {
   const [selection, setSelection] = useState<{ key: string; choice: number; points: number } | null>(null);
   const offset = useRef(0);
   const playArea = useRef<HTMLDivElement>(null);
+  const rankingButton = useRef<HTMLButtonElement>(null);
+  const showReview = room?.phase === 'FINISHED' && resultTab === 'review';
   useEffect(() => {
-    if (!session) return;
+    if (!session || showReview) return;
     window.scrollTo(0, 0);
     const fit = () => {
       const element = playArea.current;
@@ -81,7 +83,10 @@ export function PvpPage() {
     const header = document.querySelector('.app-header');
     if (header) observer.observe(header);
     return () => { window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit); observer.disconnect(); };
-  }, [session]);
+  }, [session, showReview]);
+  useEffect(() => {
+    if (room?.phase === 'FINISHED' && !showReview) rankingButton.current?.focus({ preventScroll: true });
+  }, [room?.phase, showReview]);
   const accept = (value: Room) => {
     offset.current = value.serverTime - Date.now();
     setRoom(previous => previous?.code === value.code && previous.serverTime > value.serverTime ? previous : value);
@@ -181,6 +186,13 @@ export function PvpPage() {
   const invalidSource = sourceKind === 'DECK'
     ? !decksLoaded || !selectedSource || selectedSource.cards.length < 5 || selectedSource.cards.length > 5000
     : !library.loaded || !selectedExam || !examQuestions.length || !!missingExplanation;
+
+  if (room && showReview) {
+    return <div className="pvp-page pvp-review-page">
+      <MatchReview key={room.code} items={room.review || []} onBack={() => setResultTab('ranking')} />
+    </div>;
+  }
+
   return <div ref={playArea} className={`pvp-page ${session ? 'quiz-in-game' : ''}`}>
     <header className="pvp-heading">
       <div>
@@ -249,7 +261,7 @@ export function PvpPage() {
       {isQuiz && <div className="quiz-host-badge">{avatarIcon(room.players[0].avatar)} Host: <strong>{room.players[0].name}</strong><span>{isHost ? 'Bạn vừa chơi vừa điều khiển phòng' : 'Host sẽ điều khiển chuyển câu'}</span></div>}
       {room.phase === 'WAITING' && <><div className="quiz-invite-link"><label>Link mời vào phòng<input aria-label="Link mời vào phòng" value={inviteLink} readOnly onFocus={e => e.target.select()} /></label><button className="btn-tactile sm" onClick={() => void copyInvite()}><Copy size={14} />{linkCopied ? 'Đã sao chép link' : 'Sao chép link mời'}</button></div><Leaderboard room={room} /></>}
       {room.phase === 'WAITING' ? <section className="pvp-card pvp-center"><Users size={40} /><h2>{isQuiz ? 'Sảnh chờ Quiz' : room.players.length === 2 ? 'Đối thủ đã sẵn sàng!' : 'Chờ người thứ hai vào phòng'}</h2><p>Gửi link mời cho bạn bè, hoặc chia sẻ mã <strong>{room.code}</strong>.<br />{room.sourceName}<br />{room.total} câu · {room.seconds} giây / câu · {participants.length}{isQuiz ? '/51 người chơi (gồm host)' : '/2 người chơi'}</p>{room.you === 0 ? <button className="btn-tactile primary" disabled={busy || room.players.length < 2} onClick={() => void action('start', {})}>Bắt đầu {isQuiz ? 'Quiz' : 'trận đấu'}</button> : <p>Đã vào phòng! Đang chờ host bắt đầu…</p>}</section>
-      : finished ? <><section className="pvp-card pvp-center"><Trophy size={52} /><span className="pvp-eyebrow">KẾT THÚC TRẬN ĐẤU</span><h2>{leaders.length > 1 ? `${leaders.length} người đồng hạng nhất!` : `${leaders[0]?.name} chiến thắng!`}</h2><p>Đã hoàn thành {room.total} câu. Cảm ơn mọi người đã tham gia!</p><button className="btn-tactile primary" onClick={leave}>Tạo trận mới</button></section><div className="result-tabs" role="group" aria-label="Kết quả trận đấu"><button className="btn-tactile sm" aria-pressed={resultTab === 'ranking'} onClick={() => setResultTab('ranking')}>Bảng xếp hạng</button><button className="btn-tactile sm" aria-pressed={resultTab === 'review'} onClick={() => setResultTab('review')}>Xem câu sai ({(room.review || []).filter(q => q.choice !== q.correct).length})</button></div>{resultTab === 'ranking' ? <Leaderboard room={room} results /> : <MatchReview key={room.code} items={room.review || []} sourceName={room.sourceName} onSave={saveExam} />}</>
+      : finished ? <><section className="pvp-card pvp-center"><Trophy size={52} /><span className="pvp-eyebrow">KẾT THÚC TRẬN ĐẤU</span><h2>{leaders.length > 1 ? `${leaders.length} người đồng hạng nhất!` : `${leaders[0]?.name} chiến thắng!`}</h2><p>Đã hoàn thành {room.total} câu. Cảm ơn mọi người đã tham gia!</p><div className="pvp-result-actions"><button ref={rankingButton} className="btn-tactile primary" onClick={() => setResultTab('review')}>Xem câu sai ({(room.review || []).filter(q => q.choice !== q.correct).length})</button><button className="btn-tactile" onClick={leave}>Tạo trận mới</button></div></section><Leaderboard room={room} results /></>
       : room.phase === 'EXPLANATION' && room.question?.correct != null ?
         <section className="pvp-card explanation-panel" aria-labelledby="explanation-title">
           <div className="explanation-body">
