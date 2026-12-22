@@ -6,14 +6,16 @@ export interface ExamQuestion {
   question: string;
   options: string[];
   correct: number;
+  explanation?: string;
 }
 export interface QuizExam { id: string; name: string; questions: ExamQuestion[]; createdAt: string }
-export const EXAM_COLUMNS = ['number', 'section', 'question', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_answer'];
+export const EXAM_COLUMNS = ['number', 'section', 'question', 'option_a', 'option_b', 'option_c', 'option_d', 'correct_answer', 'explanation'];
 
 export function questionErrors(question: ExamQuestion): string[] {
   const errors: string[] = [];
   if (!Number.isInteger(question.number) || question.number < 1) errors.push('Số câu phải là số nguyên dương');
   if (!question.question.trim() || question.question.length > 4000) errors.push('Nội dung câu hỏi cần có 1–4.000 ký tự');
+  if ((question.explanation?.length ?? 0) > 4000) errors.push("Lời giải tối đa 4.000 ký tự");
   if (question.section.length > 200) errors.push('Tên nhóm quá dài');
   if (question.options.length !== 4 || question.options.some(o => !o.trim() || o.length > 2000)) errors.push('Cần đủ 4 lựa chọn, mỗi lựa chọn tối đa 2.000 ký tự');
   const groups = new Map<string, string[]>();
@@ -46,19 +48,19 @@ export function parseQuizCsv(text: string): ExamQuestion[] {
   if (rows.length < 2) throw new Error('File cần một dòng tiêu đề và ít nhất một câu hỏi.');
   const header = rows[0].map(column => column.trim().toLowerCase());
   if (new Set(header).size !== header.length) throw new Error('File có tên cột bị trùng.');
-  const missing = EXAM_COLUMNS.filter(column => !header.includes(column));
+  const missing = EXAM_COLUMNS.filter(column => column !== 'explanation' && !header.includes(column));
   if (missing.length) throw new Error(`Thiếu cột: ${missing.join(', ')}`);
   if (rows.length > 501) throw new Error('Mỗi bộ đề được nhập tối đa 500 câu.');
   return rows.slice(1).map((row, index) => {
     if (row.length !== header.length) throw new Error(`Dòng dữ liệu ${index + 1} có số cột không khớp. Nội dung chứa dấu phẩy cần đặt trong dấu ngoặc kép.`);
     const get = (column: string) => row[header.indexOf(column)]?.trim() || '';
-    return { number: Number(get('number')), section: get('section'), question: get('question'),
+    return { number: Number(get('number')), section: get('section'), explanation: get('explanation'), question: get('question'),
       options: ['option_a', 'option_b', 'option_c', 'option_d'].map(get), correct: ['A', 'B', 'C', 'D'].indexOf(get('correct_answer').toUpperCase()) };
   });
 }
 
 export function exportExamCsv(exam: QuizExam): string {
   const escape = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
-  return '\uFEFF' + [EXAM_COLUMNS, ...exam.questions.map(q => [q.number, q.section, q.question, ...q.options, 'ABCD'[q.correct]])]
+  return '\uFEFF' + [EXAM_COLUMNS, ...exam.questions.map(q => [q.number, q.section, q.question, ...q.options, 'ABCD'[q.correct], q.explanation ?? ''])]
     .map(row => row.map(escape).join(',')).join('\r\n');
 }

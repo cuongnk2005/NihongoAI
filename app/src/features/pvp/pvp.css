@@ -28,5 +28,255 @@
 .exam-save-blocker{margin-top:8px;display:flex;align-items:center;flex-wrap:wrap;gap:7px;color:var(--accent-vermilion);line-height:1.6}.exam-save-blocker .btn-tactile{margin-left:auto;white-space:nowrap}.exam-ready{margin-top:5px;color:var(--accent-pine)}
 
 /* Personal end-of-match revision, independently scrollable inside the result screen. */
-.result-tabs{display:flex;gap:9px;flex-shrink:0}.result-tabs button[aria-pressed=true]{border-color:var(--accent-pine);background:#2a9d8f15}.match-review{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:hidden}.match-review>header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;flex-shrink:0}.match-review h2{font-size:18px;margin:0}.match-review header p{font-size:12px;margin:4px 0}.match-review-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px}.match-review-actions p{font-size:12px}.match-review-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:5px}.review-item{padding:16px 0;border-bottom:1px solid #bf967c44}.review-item:first-child{padding-top:0}.review-item-heading,.match-review-practice-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}.review-question{font-family:'Noto Sans JP','Yu Gothic','Meiryo',sans-serif;font-size:19px;font-weight:600;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}.review-question mark{background:#f4a26133;color:inherit;padding:1px 3px;border-bottom:2px solid #ad593e}.review-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.review-options>div,.review-options>button{display:flex;align-items:center;gap:8px;border:1px solid #bf967c55;border-radius:8px;padding:11px;background:var(--bg-subtle);color:inherit;font:inherit;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;min-height:44px}.review-options span{flex:1;min-width:0}.review-options b{font-size:12px}.review-options small{font-size:10px}.review-options .is-correct{background:#28ad5e18;border-color:#209b55;opacity:1}.review-options .is-wrong{background:#dc474718;border-color:#d74747;opacity:1}.review-practice-feedback{font-size:13px;line-height:1.7;margin:12px 0}.match-review-empty{text-align:center;padding:25px;color:var(--accent-pine)}.match-review-saved{font-size:12px;margin:0;color:var(--accent-pine)}.quiz-in-game .match-review{flex:1!important}@media(max-width:600px){.match-review>header{gap:6px}.match-review h2{font-size:16px}.match-review-actions{gap:6px}.match-review-actions button{font-size:10px;padding:6px 8px}.review-options{grid-template-columns:minmax(0,1fr)}.review-question{font-size:17px}.review-options>div,.review-options>button{font-size:15px;padding:9px}.review-options small{font-size:9px}.result-tabs .btn-tactile{flex:1;font-size:11px}.quiz-in-game:has(.match-review)>.pvp-center{padding:8px}.quiz-in-game:has(.match-review)>.pvp-center>svg,.quiz-in-game:has(.match-review)>.pvp-center>p,.quiz-in-game:has(.match-review)>.pvp-center>.pvp-eyebrow{display:none}}
+.pvp-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+
+.pvp-page.pvp-review-page {
+  max-width: 960px;
+}
+
+.match-review {
+  display: grid;
+  gap: 16px;
+}
+
+.match-review-header,
+.match-review-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.match-review-header {
+  flex-direction: column;
+  padding: clamp(12px, 3vw, 24px);
+}
+
+.match-review-heading {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.match-review-heading h1 {
+  margin: 0;
+  font-size: clamp(22px, 4vw, 30px);
+}
+
+.match-review-header p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.match-review-header > .match-review-back {
+  align-self: flex-start;
+  margin: 0;
+}
+
+.match-review-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.match-review .btn-tactile {
+  justify-content: center;
+  min-height: 44px;
+}
+
+.review-item {
+  padding: clamp(12px, 3vw, 22px);
+}
+
+.review-item-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.review-item-heading span {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+}
+
+.review-item-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.review-item-bar .review-item-heading {
+  min-width: 0;
+}
+
+.review-item-bar .review-star {
+  flex: 0 0 44px;
+  width: 44px;
+  padding: 0;
+  color: #976300;
+  background: #fff4ce;
+  border-color: #bb801a;
+}
+
+.review-item-bar .review-star[aria-pressed=true] {
+  background: #ffdf70;
+  opacity: 1;
+}
+
+.quiz-review-deck {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-box);
+  background: var(--bg-surface);
+}
+
+.quiz-review-deck h2 {
+  font-size: 1.2rem;
+  margin: 0 0 4px;
+}
+
+.quiz-review-deck p {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+
+.quiz-review-deck .btn-tactile {
+  min-height: 44px;
+}
+
+.review-item .review-question {
+  margin: 10px 0 14px;
+  font-family: 'Noto Sans JP', 'Yu Gothic', 'Meiryo', system-ui, sans-serif;
+  font-size: clamp(17px, 2.5vw, 21px);
+  font-weight: 600;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-question mark {
+  background: #f4a26133;
+  color: inherit;
+  padding: 1px 3px;
+  border-bottom: 2px solid #ad593e;
+}
+
+.review-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.review-options > :is(div, button) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: baseline;
+  gap: 3px 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-options b {
+  font-size: 13px;
+}
+
+.review-options small {
+  grid-column: 2;
+  font-weight: 700;
+  opacity: 1;
+}
+
+.review-options .is-correct {
+  background: #28ad5e18;
+  border-color: #209b55;
+  opacity: 1;
+}
+
+.review-options .is-wrong {
+  background: #dc474718;
+  border-color: #d74747;
+  opacity: 1;
+}
+
+.review-practice-feedback {
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-practice-actions {
+  margin-top: 12px;
+}
+
+.review-practice-actions:empty {
+  display: none;
+}
+
+.review-practice-actions p,
+.match-review-empty p {
+  margin: 0;
+}
+
+.match-review-empty {
+  text-align: center;
+  color: var(--accent-pine);
+}
+
+.match-review-saved {
+  color: var(--accent-pine);
+}
+
+@media (max-width: 600px) {
+  .match-review {
+    gap: 12px;
+  }
+
+  .review-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .match-review-heading .match-review-actions {
+    width: 100%;
+  }
+
+  .match-review-heading .match-review-actions button {
+    flex: 1 1 135px;
+  }
+
+  .review-practice-actions button {
+    width: 100%;
+  }
+
+  .quiz-review-deck .btn-tactile {
+    width: 100%;
+    justify-content: center;
+  }
+}
 .quiz-invite-link{display:flex;align-items:flex-end;gap:10px;padding:8px 12px;background:var(--bg-subtle);border-radius:9px;flex-shrink:0}.quiz-invite-link>label{flex:1;min-width:0;font-size:11px;gap:4px}.quiz-invite-link input{padding:6px 9px;font-size:12px;min-width:0;text-overflow:ellipsis}.quiz-invite-link>button{white-space:nowrap}.invite-welcome{max-width:550px;margin:24px auto}.invite-welcome input{margin-top:4px}.invite-join-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:12px}.invite-join-actions>.btn-tactile{min-width:150px;justify-content:center}@media(max-width:600px){.quiz-invite-link{flex-wrap:wrap;gap:6px}.quiz-invite-link>label{flex-basis:100%}.quiz-invite-link>button{width:100%;justify-content:center}.invite-welcome{margin:12px 0}.invite-join-actions>.btn-tactile{flex:1}}

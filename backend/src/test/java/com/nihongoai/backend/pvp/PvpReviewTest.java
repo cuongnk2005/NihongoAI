@@ -8,6 +8,35 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class PvpReviewTest {
+    @Test void explanationIsPrivateUntilRevealEndsAndWaitsForHost() {
+        var clock = mock(Clock.class);
+        var service = new PvpService(mock(VocabularyRepository.class), clock);
+        var options = List.of("A", "B", "C", "D");
+        var missing = new PvpService.ExamQuestion(1, "", "Q", options, 0, " ");
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
+            service.create("H", 1, "QUIZ", "cat", 15, null, new PvpService.ExamSource("Test", List.of(missing), false, true)));
+        var questions = List.of(new PvpService.ExamQuestion(1, "", "Q", options, 0, "Why A"),
+            new PvpService.ExamQuestion(2, "", "Q2", options, 1, "Why B"));
+        var host = service.create("H", 2, "QUIZ", "cat", 15, null, new PvpService.ExamSource("Test", questions, false, true));
+        var code = host.room().code();
+        var guest = service.join(code, "G");
+        assertNull(service.start(code, host.token()).question().explanation());
+        assertNull(service.next(code, host.token(), 1, "PLAYING").question().explanation());
+        when(clock.millis()).thenReturn(5000L);
+        assertEquals("Why A", service.state(code, guest.token()).question().explanation());
+        when(clock.millis()).thenReturn(60000L);
+        assertEquals("EXPLANATION", service.state(code, host.token()).phase());
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
+            service.next(code, guest.token(), 1, "EXPLANATION"));
+        assertEquals("RANKING", service.next(code, host.token(), 1, "EXPLANATION", true).phase());
+        assertNull(service.next(code, host.token(), 1, "RANKING").question().explanation());
+        when(clock.millis()).thenReturn(75000L);
+        assertEquals("REVEAL", service.state(code, guest.token()).phase());
+        when(clock.millis()).thenReturn(80000L);
+        assertEquals("Why B", service.state(code, guest.token()).question().explanation());
+        assertEquals("FINISHED", service.next(code, host.token(), 2, "EXPLANATION").phase());
+    }
+
     @Test void finishedReviewIsPersonalIncludesTimeoutAndIsRecordedOnlyOnce() {
         var clock = mock(Clock.class); long[] now = { 100000 };
         when(clock.millis()).thenAnswer(i -> now[0]);
@@ -48,7 +77,7 @@ class PvpReviewTest {
         var host = service.create("Host", 1, "DUEL", "cat", 15, null, new PvpService.ExamSource("Duel", List.of(question), false));
         service.join(host.room().code(), "Guest", "fox"); service.start(host.room().code(), host.token());
         now[0] += 15000; service.state(host.room().code(), host.token());
-        now[0] += 3000;
+        now[0] += 5000;
         var finished = service.state(host.room().code(), host.token());
         assertEquals("FINISHED", finished.phase()); assertEquals(1, finished.review().size());
         assertNull(finished.review().get(0).choice()); assertEquals(2, finished.review().get(0).correct());

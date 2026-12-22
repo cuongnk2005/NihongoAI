@@ -7,8 +7,8 @@ import java.util.*;
 /** Creates questions from a snapshot of the host's vocabulary without changing stored text. */
 final class PvpQuestionGenerator {
     enum Type { JAPANESE_TO_VIETNAMESE, VIETNAMESE_TO_JAPANESE, KANJI_TO_HIRAGANA, IMPORTED }
-    record Question(Type type, String word, List<String> options, int correct, String section) {
-        Question(Type type, String word, List<String> options, int correct) { this(type, word, options, correct, ""); }
+    record Question(Type type, String word, List<String> options, int correct, String section, String explanation) {
+        Question(Type type, String word, List<String> options, int correct) { this(type, word, options, correct, "", null); }
     }
     private record Entry(String word, String meaning, String reading) {}
     private record Candidate(Type type, String source, String prompt, String answer) {}
